@@ -152,7 +152,7 @@ export async function POST(request: NextRequest) {
 
   const project = process.env.GOOGLE_CLOUD_PROJECT;
   const location = process.env.GOOGLE_CLOUD_LOCATION || 'asia-northeast1';
-  const model = process.env.VERTEX_AI_GEMINI_MODEL || 'gemini-2.5-flash';
+  const model = process.env.VERTEX_AI_GEMINI_MODEL || 'gemini-3.8-flash';
 
   if (!project) {
     return NextResponse.json(

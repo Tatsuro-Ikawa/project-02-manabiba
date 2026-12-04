@@ -45,7 +45,7 @@
 | `GCP_SA_KEY_JSON` | 推奨（Vercel） | サービスアカウント鍵 JSON の**全文文字列**。設定時はこれを優先して認証する |
 | `GOOGLE_APPLICATION_CREDENTIALS` | ローカルで推奨 | **サービスアカウント鍵の JSON ファイル**への絶対パス。**ディレクトリやプロジェクトルートは不可**。Vertex AI に加え **Firebase Admin（Bearer 検証）** でも利用可（`src/lib/firebaseAdmin.ts`） |
 | `GOOGLE_CLOUD_LOCATION` | いいえ | 既定: `asia-northeast1`。モデルリソース名の `locations/...` に使う |
-| `VERTEX_AI_GEMINI_MODEL` | いいえ | 既定: `gemini-2.5-flash`（コード側フォールバックと一致） |
+| `VERTEX_AI_GEMINI_MODEL` | いいえ | 既定: `gemini-3.8-flash`（コード側フォールバックと一致） |
 | `MANABIBA_DISABLE_AI_ENTITLEMENT_CHECK` | ローカルのみ | `true` でプラン entitlement チェックをスキップ（Bearer 認証は維持）。**本番では設定しない** |
 
 認証の優先順位は **`GCP_SA_KEY_JSON` → `GOOGLE_APPLICATION_CREDENTIALS`**（Vertex AI の `google-auth-library`）。  
@@ -144,7 +144,7 @@ JSON 内の `"client_email"` が、IAM でロールを付けた SA と**同じ**
 [モデルバージョンとライフサイクル](https://cloud.google.com/vertex-ai/generative-ai/docs/learn/model-versions)に従い、**退役済みモデルは 404** になります。  
 例: `gemini-1.5-flash-001` / `gemini-1.5-flash-002` は退役済みのため利用しないでください。
 
-既定は **`gemini-2.5-flash`**（現行の安定系のひとつ）です。コスト・速度優先なら `gemini-2.5-flash-lite` や `gemini-2.0-flash-lite-001` などへの差し替えを `.env.local` で行えます。
+既定は **`gemini-3.8-flash`**（`gemini-2.5-flash` の後継。2.5 系は 2026-10-20 に退役）です。コスト・速度をさらに抑えるなら `gemini-3.5-flash-lite` への差し替えを `.env.local` で行えます。
 
 ---
 
@@ -692,6 +692,7 @@ g.Aiコーチに聞きたい事はありますか？
 
 | 日付 | 内容 |
 |------|------|
+| 2026-12-04 | 既定モデルを `gemini-2.5-flash` から `gemini-3.8-flash` へ変更（2.5 系は 2026-10-20 退役） |
 | 2026-08-17 | 週・月の改善提案入力を **合計 50 文字以上・空欄可** に変更。晩 Aiコーチは簡易でも表示。行動目標の「1文」表記を削除 |
 | 2026-07-31 | §11.0: `actionReferenceText`（行動目標・行動内容・満足度）を参照情報として復活。g あり出力は質問回答 1 ブロックのみの分岐を反映 |
 | 2026-07-03 | §11.0 確定: 晩 AI プロンプト（400〜500字）・`reflectionText`/`userQuestion` API・`MAX_SUGGESTION_CHARS=500`。実装: `eveningAiImprovementInput.ts` |

@@ -167,8 +167,8 @@ export async function POST(request: NextRequest) {
 
   const project = process.env.GOOGLE_CLOUD_PROJECT;
   const location = process.env.GOOGLE_CLOUD_LOCATION || 'asia-northeast1';
-  // 1.5 系の版付き ID は退役済みで 404 になるため、既定は現行安定の 2.5 Flash（上書き: VERTEX_AI_GEMINI_MODEL）
-  const model = process.env.VERTEX_AI_GEMINI_MODEL || 'gemini-2.5-flash';
+  // 2.5 系は 2026-10-20 に退役。既定は後継の安定版 3.8 Flash（上書き: VERTEX_AI_GEMINI_MODEL）
+  const model = process.env.VERTEX_AI_GEMINI_MODEL || 'gemini-3.8-flash';
 
   if (!project) {
     return NextResponse.json(
