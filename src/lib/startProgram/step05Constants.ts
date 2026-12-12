@@ -11,6 +11,8 @@ import type {
   StageKind,
   Step05PlanDraft,
 } from '@/lib/startProgram/step05PlanConstants';
+import type { Step06State } from '@/lib/startProgram/step06Constants';
+import type { Step07State } from '@/lib/startProgram/step07Constants';
 
 export const STEP05_STORAGE_KEY = 'startProgram.sevenSteps.step05.desiredState';
 /** ダミー読み込み時だけ使う参照（Step2 の文の代わり・ダミー AI の候補） */
@@ -224,6 +226,10 @@ export type Step05Theme = {
   fit: Record<FitKey, FitRating | null>;
   /** 前半完了 */
   boardConfirmedAt: number | null;
+  /** Step6：ブレーキ確認・緩める */
+  step06: Step06State;
+  /** Step7：数値化・行動宣言（今回の正本。旧 plan は使わない） */
+  step07: Step07State;
   /** 後半の計画の下書き（Step7 完了時に plans へ写す） */
   plan: Step05PlanDraft;
   ai: {

@@ -73,10 +73,12 @@ export default function Step04DeepDiveCard({ index, reason, dd, onExplore, onSav
     <section className="step04-layer-panel step04-dd-card" aria-label={`課題${index}`}>
       <div className="step04-layer-reason step04-dd-card-head">
         <p className="step04-card-text">{reason.text}</p>
-        <div className="step04-dd-card-be">
-          <span className="step04-dd-card-be-label">あり方</span>
-          <PillList items={beTagLabels(reason)} />
-        </div>
+        {beTagLabels(reason).length > 0 ? (
+          <div className="step04-dd-card-be">
+            <span className="step04-dd-card-be-label">あり方（参考）</span>
+            <PillList items={beTagLabels(reason)} />
+          </div>
+        ) : null}
       </div>
 
       <section className="step04-layer step04-dd-block">

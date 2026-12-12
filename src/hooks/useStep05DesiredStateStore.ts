@@ -49,6 +49,26 @@ import {
   type Step05Period,
   type Step05PlanDraft,
 } from '@/lib/startProgram/step05PlanConstants';
+import {
+  STEP06_FIELD_MAX_CHARS,
+  STEP06_HEART_WORDS_MAX_CHARS,
+  emptyStep06State,
+  type Step06ReasonDraft,
+  type Step06State,
+} from '@/lib/startProgram/step06Constants';
+import {
+  STEP07_LABEL_MAX_CHARS,
+  STEP07_LEVEL_COUNT,
+  STEP07_LEVEL_MAX_CHARS,
+  STEP07_MONTH_PARTS,
+  STEP07_PRECISIONS,
+  STEP07_TITLE_MAX_CHARS,
+  STEP07_VISION_MAX_CHARS,
+  emptyStep07State,
+  type Step07State,
+  type Step07Target,
+} from '@/lib/startProgram/step07Constants';
+import { AFFIRMATION_SLOT_MAX_LENGTH } from '@/lib/affirmationProfile';
 
 const LAYER_KEYS: LayerKey[] = ['have', 'do', 'be'];
 const FIT_KEYS: FitKey[] = ['interest', 'values', 'strength'];
@@ -274,6 +294,104 @@ function normalizeMilestoneDrafts(d: unknown): MilestoneDrafts | null {
   return { milestones, brakes };
 }
 
+function normalizeStep06Draft(raw: unknown): Step06ReasonDraft {
+  const o = obj(raw);
+  return {
+    scene: clip(o.scene, STEP06_FIELD_MAX_CHARS),
+    possibility: clip(o.possibility, STEP06_FIELD_MAX_CHARS),
+    impact: clip(o.impact, STEP06_FIELD_MAX_CHARS),
+    benefit: clip(o.benefit, STEP06_FIELD_MAX_CHARS),
+    newFraming: clip(o.newFraming, STEP06_FIELD_MAX_CHARS),
+    newHeartWords: clip(o.newHeartWords, STEP06_HEART_WORDS_MAX_CHARS),
+    brakeWordsSnapshot: typeof o.brakeWordsSnapshot === 'string' ? o.brakeWordsSnapshot : null,
+    workingSnapshot: typeof o.workingSnapshot === 'string' ? o.workingSnapshot : null,
+  };
+}
+
+function normalizeStep06(raw: unknown): Step06State {
+  const o = obj(raw);
+  const byReason: Record<string, Step06ReasonDraft> = {};
+  for (const [id, draft] of Object.entries(obj(o.byReason))) {
+    byReason[id] = normalizeStep06Draft(draft);
+  }
+  return {
+    selectedReasonId: typeof o.selectedReasonId === 'string' ? o.selectedReasonId : null,
+    byReason,
+    aiRefreshCount:
+      typeof o.aiRefreshCount === 'number' && Number.isFinite(o.aiRefreshCount)
+        ? Math.max(0, Math.floor(o.aiRefreshCount))
+        : 0,
+    aiRefreshDateKey: typeof o.aiRefreshDateKey === 'string' ? o.aiRefreshDateKey : null,
+  };
+}
+
+function normalizeStep07(raw: unknown): Step07State {
+  const o = obj(raw);
+  const q = obj(o.quantify);
+  const metric = obj(q.metric);
+  const level = obj(q.level);
+  const target = obj(q.target);
+  const base = emptyStep07State();
+  const levels = Array.from({ length: STEP07_LEVEL_COUNT }, (_, i) =>
+    clip(Array.isArray(level.levels) ? level.levels[i] : '', STEP07_LEVEL_MAX_CHARS)
+  );
+  const targetLevel =
+    typeof level.targetLevel === 'number' && level.targetLevel >= 1 && level.targetLevel <= STEP07_LEVEL_COUNT
+      ? Math.floor(level.targetLevel)
+      : null;
+  const precision = STEP07_PRECISIONS.some((p) => p.id === target.precision)
+    ? (target.precision as Step07Target['precision'])
+    : base.quantify.target.precision;
+  const d = obj(o.declare);
+  const history = (Array.isArray(d.history) ? d.history : []).flatMap((h) => {
+    const x = obj(h);
+    if (typeof x.at !== 'number' || typeof x.body !== 'string') return [];
+    return [{ at: x.at, title: clip(x.title, STEP07_TITLE_MAX_CHARS), body: x.body }];
+  });
+  return {
+    quantify: {
+      vision: clip(q.vision, STEP07_VISION_MAX_CHARS),
+      visionSeeded: q.visionSeeded === true,
+      metric: {
+        label: clip(metric.label, STEP07_LABEL_MAX_CHARS),
+        value: clip(metric.value, 12),
+        unit: typeof metric.unit === 'string' && metric.unit ? clip(metric.unit, 12) : base.quantify.metric.unit,
+      },
+      level: { name: clip(level.name, STEP07_LABEL_MAX_CHARS), levels, targetLevel },
+      target: {
+        precision,
+        year: clip(target.year, 4),
+        month: clip(target.month, 2),
+        day: clip(target.day, 2),
+        part: STEP07_MONTH_PARTS.some((p) => p.id === target.part)
+          ? (target.part as Step07Target['part'])
+          : 'early',
+        quarter: ['1', '2', '3', '4'].includes(String(target.quarter))
+          ? (String(target.quarter) as Step07Target['quarter'])
+          : '1',
+        half: target.half === '2' ? '2' : '1',
+      },
+    },
+    declare: {
+      slots: strRecord(d.slots, AFFIRMATION_SLOT_MAX_LENGTH),
+      title: clip(d.title, STEP07_TITLE_MAX_CHARS),
+      prefilled: d.prefilled === true,
+      refSnapshot: typeof d.refSnapshot === 'string' ? d.refSnapshot : null,
+      savedAt: savedAt(d.savedAt),
+      publishedAt: savedAt(d.publishedAt),
+      publishedTitle: clip(d.publishedTitle, STEP07_TITLE_MAX_CHARS),
+      publishedBody: typeof d.publishedBody === 'string' ? d.publishedBody : '',
+      publishedId: typeof d.publishedId === 'string' ? d.publishedId : null,
+      history,
+    },
+    aiRefreshCount:
+      typeof o.aiRefreshCount === 'number' && Number.isFinite(o.aiRefreshCount)
+        ? Math.max(0, Math.floor(o.aiRefreshCount))
+        : 0,
+    aiRefreshDateKey: typeof o.aiRefreshDateKey === 'string' ? o.aiRefreshDateKey : null,
+  };
+}
+
 function normalizeTheme(domainId: MandalaDomainId, raw: unknown): Step05Theme {
   const o = obj(raw);
   const fitRaw = obj(o.fit);
@@ -301,6 +419,8 @@ function normalizeTheme(domainId: MandalaDomainId, raw: unknown): Step05Theme {
     },
     fit,
     boardConfirmedAt: savedAt(o.boardConfirmedAt),
+    step06: o.step06 ? normalizeStep06(o.step06) : emptyStep06State(),
+    step07: o.step07 ? normalizeStep07(o.step07) : emptyStep07State(),
     plan: normalizePlan(o.plan),
     ai: {
       gaps: normalizeSlot<GapDrafts>(ai.gaps, (d) => strRecord(d, 200)),
@@ -373,6 +493,8 @@ export function newStep05Theme(domainId: MandalaDomainId, items: Step05Item[]): 
     goal: { statement: '', expressionPeriod: '' },
     fit: emptyFit(),
     boardConfirmedAt: null,
+    step06: emptyStep06State(),
+    step07: emptyStep07State(),
     plan: emptyPlanDraft(),
     ai: emptyStep05Ai(),
   };
@@ -423,6 +545,13 @@ const CLIP_MAX = {
   markerValue: STEP05_MARKER_VALUE_MAX_CHARS,
   milestone: STEP05_MILESTONE_MAX_CHARS,
   note: STEP05_NOTE_MAX_CHARS,
+  step06Field: STEP06_FIELD_MAX_CHARS,
+  step06Heart: STEP06_HEART_WORDS_MAX_CHARS,
+  step07Vision: STEP07_VISION_MAX_CHARS,
+  step07Label: STEP07_LABEL_MAX_CHARS,
+  step07Level: STEP07_LEVEL_MAX_CHARS,
+  step07Title: STEP07_TITLE_MAX_CHARS,
+  step07Slot: AFFIRMATION_SLOT_MAX_LENGTH,
 } as const;
 
 export function clipStep05(text: string, kind: keyof typeof CLIP_MAX): string {

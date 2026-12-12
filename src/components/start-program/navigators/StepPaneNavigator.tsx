@@ -2,7 +2,6 @@
 
 import {
   clampStepIndex,
-  defaultPaneForStep,
   getSevenStepsStep,
   stepUrl,
   type StepPane,
@@ -15,7 +14,12 @@ type StepPaneNavigatorProps = {
   className?: string;
 };
 
-/** 説明 ↔ ワークシート、および Step 間の前後移動 */
+const PANE_TABS: { id: StepPane; label: string }[] = [
+  { id: 'guide', label: '説明シート' },
+  { id: 'worksheet', label: 'ワークシート' },
+];
+
+/** 同一 Step 内の説明シート／ワークシート切替（Step 間移動は全体ナビ） */
 export default function StepPaneNavigator({
   stepIndex,
   pane,
@@ -26,83 +30,35 @@ export default function StepPaneNavigator({
   const step = getSevenStepsStep(safeIndex);
   if (!step) return null;
 
-  const hasGuide = step.panes.includes('guide');
-  const hasWorksheet = step.panes.includes('worksheet');
-  const atFirstStep = safeIndex <= 0;
-  const atLastStep = safeIndex >= 7;
-
-  let backDisabled = false;
-  let nextDisabled = false;
-  let backAction = () => {};
-  let nextAction = () => {};
-
-  if (pane === 'guide') {
-    if (atFirstStep) {
-      backDisabled = true;
-    } else {
-      const prev = getSevenStepsStep(safeIndex - 1);
-      backAction = () => {
-        if (!prev) return;
-        onNavigate(stepUrl(safeIndex - 1, prev.panes.includes('worksheet') ? 'worksheet' : defaultPaneForStep(prev)));
-      };
-    }
-    if (hasWorksheet) {
-      nextAction = () => onNavigate(stepUrl(safeIndex, 'worksheet'));
-    } else if (!atLastStep) {
-      const next = getSevenStepsStep(safeIndex + 1);
-      nextAction = () => {
-        if (!next) return;
-        onNavigate(stepUrl(safeIndex + 1, defaultPaneForStep(next)));
-      };
-    } else {
-      nextDisabled = true;
-    }
-  } else {
-    backAction = () => {
-      if (hasGuide) {
-        onNavigate(stepUrl(safeIndex, 'guide'));
-      } else if (!atFirstStep) {
-        const prev = getSevenStepsStep(safeIndex - 1);
-        if (prev) onNavigate(stepUrl(safeIndex - 1, defaultPaneForStep(prev)));
-      }
-    };
-    backDisabled = !hasGuide && atFirstStep;
-
-    if (!atLastStep) {
-      const next = getSevenStepsStep(safeIndex + 1);
-      nextAction = () => {
-        if (!next) return;
-        onNavigate(stepUrl(safeIndex + 1, defaultPaneForStep(next)));
-      };
-    } else {
-      nextDisabled = true;
-    }
-  }
+  const tabs = PANE_TABS.filter((t) => step.panes.includes(t.id));
+  if (tabs.length === 0) return null;
 
   return (
-    <div className={`seven-steps-pane-nav ${className}`.trim()}>
-      <button
-        type="button"
-        className="seven-steps-pane-nav-btn"
-        disabled={backDisabled}
-        onClick={backAction}
-      >
-        <span className="material-symbols-outlined" aria-hidden>
-          chevron_left
-        </span>
-        <span>戻る</span>
-      </button>
-      <button
-        type="button"
-        className="seven-steps-pane-nav-btn"
-        disabled={nextDisabled}
-        onClick={nextAction}
-      >
-        <span>次へ</span>
-        <span className="material-symbols-outlined" aria-hidden>
-          chevron_right
-        </span>
-      </button>
+    <div
+      className={`seven-steps-pane-nav ${className}`.trim()}
+      role="tablist"
+      aria-label="説明シートとワークシート"
+    >
+      {tabs.map((tab) => {
+        const selected = pane === tab.id;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            id={`seven-steps-pane-tab-${tab.id}`}
+            className={`seven-steps-pane-nav-btn${selected ? ' is-active' : ''}`}
+            aria-selected={selected}
+            tabIndex={selected ? 0 : -1}
+            onClick={() => {
+              if (selected) return;
+              onNavigate(stepUrl(safeIndex, tab.id));
+            }}
+          >
+            {tab.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

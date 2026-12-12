@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Step02InterestDeepDive from '@/components/start-program/step02/Step02InterestDeepDive';
 import Step02InterestGroupColor from '@/components/start-program/step02/Step02InterestGroupColor';
 import Step02InterestGroupName from '@/components/start-program/step02/Step02InterestGroupName';
@@ -15,6 +15,12 @@ import { useMandalaLocalStore } from '@/hooks/useMandalaLocalStore';
 import { useStep02InterestStore } from '@/hooks/useStep02InterestStore';
 import { useStep02StrengthStore } from '@/hooks/useStep02StrengthStore';
 import { useStep02ValuesStore } from '@/hooks/useStep02ValuesStore';
+import {
+  markStep00Copied,
+  readStep00Store,
+  step00MovedReady,
+  step00PraiseReady,
+} from '@/lib/startProgram/step00Constants';
 import {
   MANDALA_DOMAINS,
   emptyMandalaDomains,
@@ -121,6 +127,82 @@ export default function Step02WorksheetPane() {
 
   const [dummyMsg, setDummyMsg] = useState<string | null>(null);
   const [dummyLoading, setDummyLoading] = useState(false);
+
+  useEffect(() => {
+    if (!valuesHydrated) return;
+    const step00 = readStep00Store();
+    if (step00.copiedToStep2Values || !step00MovedReady(step00)) return;
+    const untouched = valuesStore.episodes.every(
+      (ep) => !ep.episode.trim() && !ep.emotion.trim() && !ep.options.some((o) => o.selected)
+    );
+    if (!untouched) {
+      markStep00Copied('copiedToStep2Values');
+      return;
+    }
+    const first = valuesStore.episodes[0];
+    if (!first) return;
+    replaceValuesAll({
+      ...valuesStore,
+      episodes: [
+        {
+          ...first,
+          episode: step00.movedEpisode.trim(),
+          emotion: step00.movedEmotion.trim(),
+          options: [
+            {
+              id: createValueOptionId(),
+              sourceId: first.id,
+              sourceType: 'episode',
+              label: step00.movedWord.trim(),
+              source: 'manual',
+              selected: true,
+            },
+          ],
+        },
+        ...valuesStore.episodes.slice(1),
+      ],
+    });
+    markStep00Copied('copiedToStep2Values');
+  }, [replaceValuesAll, valuesHydrated, valuesStore]);
+
+  useEffect(() => {
+    if (!strengthHydrated) return;
+    const step00 = readStep00Store();
+    if (step00.copiedToStep2Strength || !step00PraiseReady(step00)) return;
+    const praise = strengthStore.episodes.filter((ep) => ep.kind === 'praise');
+    const untouched = praise.every(
+      (ep) => !ep.episode.trim() && !ep.emotion.trim() && !ep.options.some((o) => o.selected)
+    );
+    if (!untouched) {
+      markStep00Copied('copiedToStep2Strength');
+      return;
+    }
+    const first = praise[0];
+    if (!first) return;
+    replaceStrengthAll({
+      ...strengthStore,
+      episodes: strengthStore.episodes.map((ep) =>
+        ep.id === first.id
+          ? {
+              ...ep,
+              episode: step00.praiseEpisode.trim(),
+              emotion: step00.praiseEmotion.trim(),
+              options: [
+                {
+                  id: createStrengthOptionId(),
+                  sourceId: ep.id,
+                  sourceType: 'episode' as const,
+                  label: step00.praiseWord.trim(),
+                  source: 'manual' as const,
+                  selected: true,
+                },
+              ],
+            }
+          : ep
+      ),
+    });
+    markStep00Copied('copiedToStep2Strength');
+  }, [replaceStrengthAll, strengthHydrated, strengthStore]);
 
   const wishes = useMemo(
     () => collectInterestWishes(mandala.domains),

@@ -59,13 +59,13 @@ export const SEVEN_STEPS: SevenStepsStepDef[] = [
   {
     index: 6,
     slug: 'step06',
-    title: '行動しなければ何も始まりません',
+    title: 'あなたらしさを止める「こころのブレーキ」を緩める',
     panes: ['guide', 'worksheet'],
   },
   {
     index: 7,
     slug: 'step07',
-    title: 'あなたらしさを止める「こころのブレーキ」を外す',
+    title: '始めるための「行動宣言」を作る',
     panes: ['guide', 'worksheet'],
   },
 ];

@@ -14,13 +14,15 @@ export const STEP04_REASON_MAX_DEFAULT = 10;
 export const STEP04_REASON_LIMIT_FLOOR = 1;
 export const STEP04_REASON_LIMIT_CEIL = 20;
 
-/** 領域（テーマ）選択は「課題の明確化」内のモーダルで行う */
+/**
+ * 領域（テーマ）選択は「課題の明確化」内のモーダルで行う。
+ * `layers`（旧「何が変わればよい？」）はナビから外し、URL 互換のため型のみ残す。
+ */
 export type Step04Phase = 'reasons' | 'changeability' | 'layers' | 'deepdive';
 
 export const STEP04_PHASES: { id: Step04Phase; label: string }[] = [
   { id: 'reasons', label: '課題の明確化' },
   { id: 'changeability', label: '変えられるか' },
-  { id: 'layers', label: '何が変わればよい？' },
   { id: 'deepdive', label: 'こころの深掘り' },
 ];
 
@@ -179,9 +181,9 @@ export function isStep04Phase(v: unknown): v is Step04Phase {
   return STEP04_PHASES.some((p) => p.id === v);
 }
 
-/** 旧 URL（phase=summary）も読み替える */
+/** 旧 URL（phase=summary / phase=layers）も深掘りへ読み替える */
 export function parseStep04Phase(raw: string | null): Step04Phase | null {
-  if (raw === 'summary') return 'deepdive';
+  if (raw === 'summary' || raw === 'layers') return 'deepdive';
   return isStep04Phase(raw) ? raw : null;
 }
 
@@ -215,9 +217,9 @@ export function reasonHasBe(reason: ReasonEntry): boolean {
   return layerHasValidTag(reason, 'be');
 }
 
-/** こころの深掘りの対象：①② かつ「あり方」あり */
+/** こころの深掘りの対象：変えやすさ①②の課題すべて（旧：あり方タグ必須） */
 export function deepDiveTargets(theme: Step04Theme | undefined): ReasonEntry[] {
-  return actionableReasons(theme).filter(reasonHasBe);
+  return actionableReasons(theme);
 }
 
 export function initialReasons(theme: Step04Theme | undefined): ReasonEntry[] {
@@ -244,10 +246,11 @@ export type Step04Progress = {
   /** 全理由が③④で、①②が1件もない */
   needsRescue: boolean;
   changeabilityReady: boolean;
-  /** ①②の全課題で Have/Do/Be のどれかに記入済み */
+  /** @deprecated 旧 layers 画面用。互換のため残す（深掘り解放には使わない） */
   layersFilled: boolean;
-  /** ①②の課題のどれかに「あり方」がある（深掘りの対象がある） */
+  /** @deprecated 旧「あり方」必須用。互換のため残す */
   hasAnyBe: boolean;
+  /** 深掘り解放：変えやすさ完了と同義（旧 layers 完了の代替） */
   layersReady: boolean;
   /** 深掘り対象のどれかで「この気づきを保存する」済み */
   completed: boolean;
@@ -263,7 +266,7 @@ export function step04Progress(theme: Step04Theme | undefined, reasonMin: number
   const changeabilityReady = reasonsReady && allClassified && hasActionable;
   const layersFilled = changeabilityReady && actionable.every(reasonLayersDone);
   const targets = deepDiveTargets(theme);
-  const hasAnyBe = targets.length > 0;
+  const hasAnyBe = actionable.some(reasonHasBe);
   return {
     reasonCount: initial.length,
     reasonsReady,
@@ -273,7 +276,8 @@ export function step04Progress(theme: Step04Theme | undefined, reasonMin: number
     changeabilityReady,
     layersFilled,
     hasAnyBe,
-    layersReady: layersFilled && hasAnyBe,
+    /** A案：カテゴライズ無し。①②が揃えば深掘り可 */
+    layersReady: changeabilityReady,
     completed: targets.some((r) => theme?.deepDive[r.id]?.insightSavedAt != null),
   };
 }

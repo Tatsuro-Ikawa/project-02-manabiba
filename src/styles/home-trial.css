@@ -4284,31 +4284,44 @@
 }
 
 .seven-steps-pane-nav {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
+  display: inline-flex;
+  align-items: stretch;
+  gap: 0;
+  padding: 0.2rem;
+  border-radius: 999px;
+  background: #eef3ef;
 }
 
 .seven-steps-pane-nav--footer {
   margin-top: var(--spacing-xl);
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 .seven-steps-pane-nav-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.2rem;
-  padding: 0.35rem 0.65rem;
+  min-height: 2rem;
+  padding: 0.35rem 0.9rem;
   border: none;
+  border-radius: 999px;
   background: transparent;
-  color: var(--color-primary, #1a5f4a);
+  color: #5a665c;
+  font: inherit;
+  font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
 }
 
-.seven-steps-pane-nav-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
+.seven-steps-pane-nav-btn.is-active {
+  background: #1a5f4a;
+  color: #fff;
+}
+
+.seven-steps-pane-nav-btn:focus-visible {
+  outline: 2px solid #1a5f4a;
+  outline-offset: 2px;
 }
 
 .seven-steps-step-content {
@@ -4522,6 +4535,7 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+  line-clamp: 3;
   overflow: hidden;
 }
 
@@ -7963,7 +7977,9 @@ button.step04-theme-item.is-active {
 .seven-steps-worksheet--step05 > div:not(.step04-context),
 .seven-steps-worksheet--step05 .step05-locked,
 .seven-steps-worksheet--step06 > div:not(.step04-context),
-.seven-steps-worksheet--step06 .step05-locked {
+.seven-steps-worksheet--step06 .step05-locked,
+.seven-steps-worksheet--step07 > div:not(.step04-context),
+.seven-steps-worksheet--step07 .step05-locked {
   max-width: 880px;
 }
 
@@ -10307,4 +10323,387 @@ button.step04-theme-item.is-active {
   .step05-period-form {
     flex-direction: column;
   }
+}
+
+/* ===== Step6 ブレーキ確認／緩める ===== */
+.step06-confirm,
+.step06-loosen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.step06-card {
+  margin: 0;
+  padding: 0.9rem 1rem 1rem;
+  border: 1px solid #e3ebe0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.step06-card-title {
+  margin: 0 0 0.45rem;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #2f4a3c;
+}
+
+.step06-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.7rem;
+}
+
+.step06-reason-list {
+  list-style: none;
+  margin: 0.55rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.step06-reason-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #e3ebe0;
+  border-radius: 10px;
+  background: #f7fbf6;
+}
+
+.step06-reason-row.is-selected {
+  border-color: #9fbf9a;
+  background: #eef6ec;
+}
+
+.step06-reason-pick {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  flex: 1 1 12rem;
+  cursor: pointer;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.step06-brake-pill {
+  flex: 0 0 auto;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid #c5d4c2;
+  border-radius: 999px;
+  background: #eef1ee;
+  color: #5c665e;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.step06-brake-pill.is-on {
+  background: #d7ead4;
+  border-color: #8fbf9f;
+  color: #2a5a38;
+}
+
+.step06-pose-dl {
+  margin: 0.4rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.step06-pose-dl > div {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0.45rem;
+  align-items: start;
+}
+
+.step06-pose-dl dt {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #5a665c;
+}
+
+.step06-pose-dl dd {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.step06-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.75rem;
+}
+
+.step06-field-label {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #2f4a3c;
+}
+
+.step06-ref-text {
+  margin: 0.15rem 0 0.55rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  background: #f3f6f2;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.step06-ref-label {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #5a665c;
+}
+
+.step06-brake-visual {
+  margin-top: 0.6rem;
+  padding: 0.7rem 0.75rem;
+  border-radius: 10px;
+  background: #f7f4ef;
+  border: 1px solid #e6ddd0;
+}
+
+.step06-ref-note {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background: #fff7e8;
+  border: 1px solid #f0e0b8;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: #6a5a30;
+}
+
+.step06-link-guide {
+  margin-top: 0.35rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 10px;
+  background: #f3f6f2;
+}
+
+.mandala-modal.step06-ai-modal {
+  width: min(40rem, 96vw);
+  max-height: min(90vh, 48rem);
+}
+
+.step06-ai-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.step06-ai-options {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.step06-ai-modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* ===== Step7 数値化／行動宣言 ===== */
+.step07-quantify,
+.step07-declare,
+.step07-complete {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.step07-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.step07-metric-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem;
+  margin: 0.35rem 0 0.9rem;
+}
+
+.step07-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.88rem;
+}
+
+.step07-input-label {
+  width: min(16rem, 100%);
+}
+
+.step07-input-value {
+  width: 6rem;
+}
+
+.step07-input-year {
+  width: 5rem;
+}
+
+.step07-input-short {
+  width: 3.5rem;
+}
+
+.step07-select {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #c5d4c2;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+.step07-metric-row,
+.step07-level-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.step07-level-row .step04-reason-input {
+  flex: 1 1 14rem;
+}
+
+.step07-level-no {
+  flex: 0 0 auto;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #5a665c;
+}
+
+.step07-level-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.step07-target {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.step07-precision-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  background: #f3f6f2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.step07-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.step07-target-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.step07-target-preview {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 0.88rem;
+  color: #2f4a3c;
+}
+
+.step07-declare-body {
+  padding: 0.75rem 1rem;
+  border: 1px solid #e3ebe0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.step07-title-input {
+  width: min(28rem, 100%);
+}
+
+.step07-reprefill {
+  margin-left: 0.5rem;
+}
+
+.step07-complete-title {
+  margin: 0;
+  text-align: center;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #2f4a3c;
+}
+
+.step07-edit-body {
+  width: 100%;
+  min-height: 12rem;
+}
+
+/* ===== Step0 言語化のウォーミングアップ ===== */
+.step00-block {
+  margin: 0 0 1.1rem;
+  padding: 0.85rem 1rem 1rem;
+  border: 1px solid #e3ebe0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.step00-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.7rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #2f4a3c;
+}
+
+.step00-word {
+  min-height: 2.4rem;
+  resize: none;
+}
+
+.step00-preview {
+  margin: 0.7rem 0 0;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  background: #f3f6f2;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.step00-summary {
+  margin: 0.4rem 0 0.7rem;
+  padding-left: 1.2rem;
+  line-height: 1.7;
 }

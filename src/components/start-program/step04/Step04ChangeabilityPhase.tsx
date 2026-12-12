@@ -154,7 +154,7 @@ export default function Step04ChangeabilityPhase({
           disabled={!progress.changeabilityReady}
           onClick={onNext}
         >
-          「何が変わればよい？」へ
+          「こころの深掘り」へ
         </button>
         {unanswered > 0 ? (
           <p className="step03-phase-actions-hint">あと {unanswered} 件の課題に回答してください</p>

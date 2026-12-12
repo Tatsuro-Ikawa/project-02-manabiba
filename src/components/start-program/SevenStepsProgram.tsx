@@ -16,6 +16,7 @@ import Step04WorksheetPane from '@/components/start-program/step04/Step04Workshe
 import Step05ExampleEntry from '@/components/start-program/step05/Step05ExampleEntry';
 import Step05WorksheetPane from '@/components/start-program/step05/Step05WorksheetPane';
 import Step06WorksheetPane from '@/components/start-program/step06/Step06WorksheetPane';
+import Step07WorksheetPane from '@/components/start-program/step07/Step07WorksheetPane';
 import {
   SEVEN_STEPS_PROGRAM_LABEL,
   clampStepIndex,
@@ -85,6 +86,9 @@ export default function SevenStepsProgram({
     }
     if (safeIndex === 6) {
       return <Step06WorksheetPane />;
+    }
+    if (safeIndex === 7) {
+      return <Step07WorksheetPane />;
     }
     return (
       <p className="seven-steps-placeholder">

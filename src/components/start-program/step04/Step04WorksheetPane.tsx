@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Step04ChangeabilityPhase from '@/components/start-program/step04/Step04ChangeabilityPhase';
 import Step04DeepDivePhase from '@/components/start-program/step04/Step04DeepDivePhase';
-import Step04LayersPhase from '@/components/start-program/step04/Step04LayersPhase';
 import Step04PhaseNav from '@/components/start-program/step04/Step04PhaseNav';
 import Step04ReasonsPhase from '@/components/start-program/step04/Step04ReasonsPhase';
 import Step04ThemeModal from '@/components/start-program/step04/Step04ThemeModal';
@@ -16,7 +15,7 @@ import { getMandalaDomain, type MandalaDomainId } from '@/lib/startProgram/manda
 import { isValidSatisfactionScore } from '@/lib/startProgram/step03Constants';
 import { parseStep04Phase, step04Progress, type Step04Phase } from '@/lib/startProgram/step04Constants';
 
-/** Step4：課題の明確化（領域選択＋理由） → 変えられるか → 持ち方/なし方/あり方 → こころの深掘り */
+/** Step4：課題の明確化 → 変えられるか → こころの深掘り（旧「何が変わればよい？」は廃止） */
 export default function Step04WorksheetPane() {
   const router = useRouter();
   const pathname = usePathname();
@@ -35,8 +34,6 @@ export default function Step04WorksheetPane() {
     updateReasonText,
     removeReason,
     setChangeability,
-    toggleLayerTag,
-    setLayerOtherText,
     patchDeepDive,
   } = useStep04BrakeExploreStore();
   const [themeModalOpen, setThemeModalOpen] = useState(false);
@@ -48,13 +45,13 @@ export default function Step04WorksheetPane() {
   const unlocked: Record<Step04Phase, boolean> = {
     reasons: true,
     changeability: progress.reasonsReady,
-    layers: progress.changeabilityReady,
-    deepdive: progress.layersReady,
+    layers: false,
+    deepdive: progress.changeabilityReady,
   };
   const done: Record<Step04Phase, boolean> = {
     reasons: progress.reasonsReady,
     changeability: progress.changeabilityReady,
-    layers: progress.layersReady,
+    layers: false,
     deepdive: progress.completed,
   };
 
@@ -73,16 +70,14 @@ export default function Step04WorksheetPane() {
 
   const ready = hydrated && settingsHydrated && step03Hydrated;
 
-  // 初回は Step3 の取組領域をテーマとして選択済みにする
   useEffect(() => {
     if (!ready || store.activeDomainId || !step03.focusDomainId) return;
     startTheme(step03.focusDomainId);
   }, [ready, startTheme, step03.focusDomainId, store.activeDomainId]);
 
-  // 復元前は全フェーズがロック扱いになるため、復元完了まで強制移動しない
   useEffect(() => {
     if (!ready || unlocked[phase]) return;
-    const fallback = (['deepdive', 'layers', 'changeability'] as Step04Phase[]).find((p) => unlocked[p]);
+    const fallback = (['deepdive', 'changeability'] as Step04Phase[]).find((p) => unlocked[p]);
     setPhase(fallback ?? 'reasons');
   });
 
@@ -160,16 +155,6 @@ export default function Step04WorksheetPane() {
           onSelect={setChangeability}
           onAddRescue={(text, c) => addReason(text, 'rescue', c)}
           onRemove={removeReason}
-          onNext={() => setPhase('layers')}
-        />
-      ) : null}
-
-      {phase === 'layers' && activeTheme && unlocked.layers ? (
-        <Step04LayersPhase
-          theme={activeTheme}
-          progress={progress}
-          onToggle={toggleLayerTag}
-          onOtherText={setLayerOtherText}
           onNext={() => setPhase('deepdive')}
         />
       ) : null}
@@ -178,7 +163,7 @@ export default function Step04WorksheetPane() {
         <Step04DeepDivePhase
           theme={activeTheme}
           patchDeepDive={patchDeepDive}
-          onBackToLayers={() => setPhase('layers')}
+          onBackToChangeability={() => setPhase('changeability')}
         />
       ) : null}
 

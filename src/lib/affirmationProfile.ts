@@ -1,5 +1,10 @@
 export type AffirmationBlock =
-  | { type: 'text'; text: string }
+  | {
+      type: 'text';
+      text: string;
+      /** 指定スロットが空のとき、プレビュー／発行本文ではこの固定文を出さない（作成画面では常に表示） */
+      hideIfEmpty?: string;
+    }
   | { type: 'slot'; slotId: string; maxLength: number; multiline?: boolean; rows?: number };
 
 export interface AffirmationSectionProfile {
@@ -23,6 +28,8 @@ export const AFFIRMATION_SLOT_MAX_LENGTH = 150;
  * **`type: 'text'` の `text` 内の `\n`**
  * - 作成モーダル: `<br />` で表示。先頭が `\n` のブロックは次の flex 行から始まる（`affirmation-text--row-break`）。
  * - プレビュー／発行本文: Markdown のハード改行（行末2スペース＋改行）に変換して表示。
+ *
+ * **`hideIfEmpty`**: 達成指標・場面が空のとき、固定文ごと本文から省略する（スタートプログラム Step7 と共通）。
  */
 export const AFFIRMATION_PROFILE_V1: AffirmationProfile = {
   id: 'affirmation-01',
@@ -32,19 +39,19 @@ export const AFFIRMATION_PROFILE_V1: AffirmationProfile = {
       heading: '1年後の自分（未来宣言：Have）',
       blocks: [
         { type: 'text', text: '私は、' },
-        { type: 'slot', slotId: 'oneYear.self', maxLength: AFFIRMATION_SLOT_MAX_LENGTH },
-        { type: 'text', text: 'までに' },
         { type: 'slot', slotId: 'oneYear.byWhen', maxLength: AFFIRMATION_SLOT_MAX_LENGTH },
-        { type: 'text', text: 'な状態になっている。' },
-        { type: 'text', text: 'そして、' },
+        { type: 'text', text: 'までに、' },
+        { type: 'slot', slotId: 'oneYear.self', maxLength: AFFIRMATION_SLOT_MAX_LENGTH },
+        { type: 'text', text: '状態になっている。' },
+        { type: 'text', text: '\nそして、', hideIfEmpty: 'oneYear.achieved' },
         { type: 'slot', slotId: 'oneYear.achieved', maxLength: AFFIRMATION_SLOT_MAX_LENGTH },
-        { type: 'text', text: 'を達成している。' },
+        { type: 'text', text: 'を達成している。', hideIfEmpty: 'oneYear.achieved' },
       ],
     },
     {
       heading: '行動宣言（Do）',
       blocks: [
-        { type: 'text', text: '私は、この状態を実現するために、' },
+        { type: 'text', text: '私は、この自分を実現するために、' },
         { type: 'slot', slotId: 'do.action', maxLength: AFFIRMATION_SLOT_MAX_LENGTH },
         { type: 'text', text: '。' },
       ],
@@ -52,28 +59,22 @@ export const AFFIRMATION_PROFILE_V1: AffirmationProfile = {
     {
       heading: 'あり方の宣言（Be）',
       blocks: [
-        { type: 'text', text: 'なぜなら、私は、' },
+        { type: 'text', text: 'なぜなら、' },
         { type: 'slot', slotId: 'be.statement', maxLength: AFFIRMATION_SLOT_MAX_LENGTH },
-        { type: 'text', text: '。' },
       ],
     },
     {
-      heading: '心のブレーキへの対処（反論の言葉）',
+      heading: 'こころのブレーキへの新しい捉え方',
       blocks: [
-        {
-          type: 'text',
-          text: '行動しようとしたとき、ネガティブな思考や迷いが浮かんだら、私は自分にこう声をかける。',
-        },
+        { type: 'text', text: '私は、', hideIfEmpty: 'rebuttal.scene' },
+        { type: 'slot', slotId: 'rebuttal.scene', maxLength: AFFIRMATION_SLOT_MAX_LENGTH },
+        { type: 'text', text: '\n自分にこう声をかける。' },
         { type: 'slot', slotId: 'rebuttal.words', maxLength: AFFIRMATION_SLOT_MAX_LENGTH },
       ],
     },
     {
       heading: '鎖を断ち切るフレーズ（最終宣言）',
-      blocks: [
-        { type: 'text', text: 'なぜなら、私は、' },
-        { type: 'slot', slotId: 'final.declaration', maxLength: AFFIRMATION_SLOT_MAX_LENGTH },
-        { type: 'text', text: '。' },
-      ],
+      blocks: [{ type: 'slot', slotId: 'final.declaration', maxLength: AFFIRMATION_SLOT_MAX_LENGTH }],
     },
   ],
 };
@@ -89,21 +90,45 @@ export function sumAffirmationSlotMaxLengths(profile: AffirmationProfile): numbe
   return sum;
 }
 
+/** 穴の入力値からセクション本文を組み立てる（空の任意行は省略） */
+export function buildAffirmationSectionText(
+  section: AffirmationSectionProfile,
+  slots: Record<string, string>
+): string {
+  const parts: string[] = [];
+  for (const block of section.blocks) {
+    if (block.type === 'text') {
+      if (block.hideIfEmpty && !(slots[block.hideIfEmpty] ?? '').trim()) continue;
+      parts.push(block.text);
+    } else {
+      parts.push(slots[block.slotId] ?? '');
+    }
+  }
+  return parts.join('').replace(/^\n+/, '');
+}
+
+/** 発行本文（Markdown 平文）を組み立てる。気づきノート／Step7 共通 */
+export function buildAffirmationMarkdown(
+  profile: AffirmationProfile,
+  slots: Record<string, string>
+): string {
+  return profile.sections
+    .map((section) => `【${section.heading}】\n${buildAffirmationSectionText(section, slots)}`)
+    .join('\n\n');
+}
+
 /**
  * 穴をすべて上限まで埋めたときの発行本文長（見出し・固定文言・区切り改行を含む）。
- * `buildPreview`（TrialAffirmation）と同じ連結規則。
+ * `buildAffirmationMarkdown` と同じ連結規則。
  */
 export function computeAffirmationMarkdownBodyMaxLength(profile: AffirmationProfile): number {
-  const lines: string[] = [];
+  const full: Record<string, string> = {};
   for (const section of profile.sections) {
-    const parts: string[] = [];
     for (const block of section.blocks) {
-      if (block.type === 'text') parts.push(block.text);
-      else parts.push('x'.repeat(block.maxLength));
+      if (block.type === 'slot') full[block.slotId] = 'x'.repeat(block.maxLength);
     }
-    lines.push(`【${section.heading}】\n${parts.join('')}`);
   }
-  return lines.join('\n\n').length;
+  return buildAffirmationMarkdown(profile, full).length;
 }
 
 /**
@@ -112,4 +137,3 @@ export function computeAffirmationMarkdownBodyMaxLength(profile: AffirmationProf
  */
 export const AFFIRMATION_MARKDOWN_BODY_MAX_LENGTH =
   computeAffirmationMarkdownBodyMaxLength(AFFIRMATION_PROFILE_V1);
-

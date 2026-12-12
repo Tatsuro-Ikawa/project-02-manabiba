@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import MandalaCard from '@/components/start-program/step01/MandalaCard';
 import MandalaEntryModal from '@/components/start-program/step01/MandalaEntryModal';
 import { useMandalaLocalStore } from '@/hooks/useMandalaLocalStore';
@@ -12,12 +12,32 @@ import {
   getMandalaDomain,
   mandalaDomainsByGridOrder,
 } from '@/lib/startProgram/mandalaConstants';
+import {
+  clipStep00,
+  markStep00Copied,
+  readStep00Store,
+  STEP00_SENTENCE_MAX_CHARS,
+} from '@/lib/startProgram/step00Constants';
 
 /** Step1 ワークシート：曼荼羅チャート（localStorage。Firestore は次フェーズ） */
 export default function Step01WorksheetPane() {
-  const { store, setDomains, setCenterGoal } = useMandalaLocalStore();
+  const { store, hydrated, setDomains, setCenterGoal } = useMandalaLocalStore();
   const { domains, centerGoal } = store;
   const [openDomainId, setOpenDomainId] = useState<MandalaDomainId | null>(null);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const step00 = readStep00Store();
+    if (step00.copiedToStep1) return;
+    const sentence = clipStep00(step00.lifeSentence.trim(), Math.min(STEP00_SENTENCE_MAX_CHARS, MANDALA_CENTER_GOAL_MAX_CHARS));
+    if (!sentence) return;
+    if (centerGoal.trim()) {
+      markStep00Copied('copiedToStep1');
+      return;
+    }
+    setCenterGoal(sentence);
+    markStep00Copied('copiedToStep1');
+  }, [centerGoal, hydrated, setCenterGoal]);
 
   const setDomainEntries = useCallback(
     (domainId: MandalaDomainId, next: MandalaEntryLocal[]) => {

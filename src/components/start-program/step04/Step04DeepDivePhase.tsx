@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Step04DeepDiveCard, { type DeepDiveStage } from '@/components/start-program/step04/Step04DeepDiveCard';
 import {
   Step04DeepDiveEntryModal,
@@ -32,7 +33,7 @@ type PatchFn = (domainId: MandalaDomainId, reasonId: string, fn: (e: DeepDiveEnt
 type Step04DeepDivePhaseProps = {
   theme: Step04Theme;
   patchDeepDive: PatchFn;
-  onBackToLayers: () => void;
+  onBackToChangeability: () => void;
 };
 
 function withSlot(dd: DeepDiveEntry, stage: DeepDiveStage, fn: (s: AiSlot<unknown>) => AiSlot<unknown>): DeepDiveEntry {
@@ -53,13 +54,26 @@ function changed(a: unknown, b: unknown): boolean {
 }
 
 /** こころの深掘り：課題＋あり方 → 深掘り① → 深掘り② → こころの働き（AI は各段階の手前で先読み） */
-export default function Step04DeepDivePhase({ theme, patchDeepDive, onBackToLayers }: Step04DeepDivePhaseProps) {
+export default function Step04DeepDivePhase({
+  theme,
+  patchDeepDive,
+  onBackToChangeability,
+}: Step04DeepDivePhaseProps) {
   const domainId = theme.domainId;
   const targets = deepDiveTargets(theme);
   const actionable = actionableReasons(theme);
   const [open, setOpen] = useState<{ reasonId: string; stage: DeepDiveStage } | null>(null);
+  const searchParams = useSearchParams();
+  const reasonFromUrl = searchParams.get('reason');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const inflight = useRef(new Set<string>());
+
+  useEffect(() => {
+    if (!reasonFromUrl) return;
+    if (targets.some((r) => r.id === reasonFromUrl) || actionable.some((r) => r.id === reasonFromUrl)) {
+      setSelectedId(reasonFromUrl);
+    }
+  }, [actionable, reasonFromUrl, targets]);
 
   const runAi = useCallback(
     (
@@ -136,11 +150,15 @@ export default function Step04DeepDivePhase({ theme, patchDeepDive, onBackToLaye
       <div className="step04-deepdive">
         <h2 className="seven-steps-worksheet-heading">こころの深掘り</h2>
         <p className="seven-steps-worksheet-body">
-          「あり方」を選んだ課題がないため、深掘りを始められません。「何が変わればよい？」で、あり方を1つ以上選んでください。
+          変えやすさで①②となった課題がないため、深掘りを始められません。「変えられるか」で、①②を1件以上選んでください。
         </p>
         <div className="step03-phase-actions">
-          <button type="button" className="mandala-modal-btn mandala-modal-btn--primary" onClick={onBackToLayers}>
-            「何が変わればよい？」へ戻る
+          <button
+            type="button"
+            className="mandala-modal-btn mandala-modal-btn--primary"
+            onClick={onBackToChangeability}
+          >
+            「変えられるか」へ戻る
           </button>
         </div>
       </div>
@@ -150,10 +168,11 @@ export default function Step04DeepDivePhase({ theme, patchDeepDive, onBackToLaye
   return (
     <div className="step04-deepdive">
       <h2 className="seven-steps-worksheet-heading">
-        整理した結果から、「あり方：ものごとの捉え方」についてさらに深掘りしてみましょう。
+        変えられそうな課題から、「こころのブレーキ」を探ってみましょう。
       </h2>
       <p className="seven-steps-worksheet-body seven-steps-worksheet-hint">
-        「あり方」を選んだ次の課題から、幾つかの質問に答えながら探っていきます。1つ以上の課題で「この気づきを保存する」まで進むと次の Step5 に進めます（残りの課題は任意です）。
+        ①②の課題について、幾つかの質問に答えながら探っていきます。1つ以上の課題で「この気づきを保存する」まで進むと次の
+        Step5 に進めます（残りの課題は任意です）。
       </p>
 
       <div className="step04-layer-tabs" role="tablist" aria-label="課題の切り替え">

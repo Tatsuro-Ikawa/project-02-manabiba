@@ -3,7 +3,12 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '@/hooks/useAuth';
-import { AFFIRMATION_PROFILE_V1, type AffirmationProfile, type AffirmationBlock } from '@/lib/affirmationProfile';
+import {
+  AFFIRMATION_PROFILE_V1,
+  buildAffirmationMarkdown,
+  type AffirmationProfile,
+  type AffirmationBlock,
+} from '@/lib/affirmationProfile';
 import { decryptThemeData, encryptThemeData } from '@/utils/encryption';
 import {
   deleteAffirmationDraft,
@@ -82,17 +87,7 @@ function affirmationStatusLabelJa(status: string): string {
 }
 
 function buildPreview(profile: AffirmationProfile, slots: SlotValues): string {
-  const lines: string[] = [];
-  for (const section of profile.sections) {
-    const parts: string[] = [];
-    for (const block of section.blocks) {
-      if (block.type === 'text') parts.push(block.text);
-      else parts.push(slots[block.slotId] ?? '');
-    }
-    const text = parts.join('');
-    lines.push(`【${section.heading}】\n${text}`);
-  }
-  return lines.join('\n\n');
+  return buildAffirmationMarkdown(profile, slots);
 }
 
 export type TrialAffirmationProps = {
