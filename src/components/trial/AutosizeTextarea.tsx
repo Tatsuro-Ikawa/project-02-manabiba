@@ -14,27 +14,43 @@ export type AutosizeTextareaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElem
   maxHeightPx?: number | null;
 };
 
+/**
+ * 気づきノート用テキストエリア。
+ * - 入力に合わせて高さを自動拡張
+ * - 右下ドラッグで縦方向に手動拡張（コミュニケーション入力と同様）
+ * - 内部スクロール可（スマホでキャレット／選択が途中で止まるのを防ぐ）
+ */
 export function AutosizeTextarea({
-  minHeightPx = 100,
+  minHeightPx = 96,
   maxHeightPx = null,
   className = '',
   style,
   value,
   onChange,
+  onMouseUp,
   ...props
 }: AutosizeTextareaProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  const userMinHeightRef = useRef(minHeightPx);
   const [heightPx, setHeightPx] = useState(minHeightPx);
-  const [overflowY, setOverflowY] = useState<'hidden' | 'auto'>('hidden');
+
+  useEffect(() => {
+    userMinHeightRef.current = Math.max(userMinHeightRef.current, minHeightPx);
+  }, [minHeightPx]);
 
   const recalc = useCallback(() => {
     const el = ref.current;
     if (!el) return;
+
+    const previousInlineHeight = el.style.height;
     el.style.height = 'auto';
-    const sh = el.scrollHeight;
-    const capped = maxHeightPx != null ? Math.min(sh, maxHeightPx) : sh;
-    setHeightPx(Math.max(minHeightPx, capped));
-    setOverflowY(maxHeightPx != null && sh > maxHeightPx ? 'auto' : 'hidden');
+    const contentHeight = el.scrollHeight;
+    el.style.height = previousInlineHeight;
+
+    const floor = Math.max(minHeightPx, userMinHeightRef.current);
+    let next = Math.max(floor, contentHeight);
+    if (maxHeightPx != null) next = Math.min(next, maxHeightPx);
+    setHeightPx(next);
   }, [minHeightPx, maxHeightPx]);
 
   useLayoutEffect(() => {
@@ -50,16 +66,26 @@ export function AutosizeTextarea({
   return (
     <textarea
       ref={ref}
-      rows={1}
-      className={['resize-none overflow-x-hidden', className].filter(Boolean).join(' ')}
+      rows={4}
+      className={['trial-autosize-textarea', className].filter(Boolean).join(' ')}
       style={{
         ...style,
         minHeight: minHeightPx,
         height: heightPx,
-        overflowY,
+        overflowY: 'auto',
+        resize: 'vertical',
       }}
       value={value}
       onChange={onChange}
+      onMouseUp={(e) => {
+        const el = ref.current;
+        if (el) {
+          // 右下ドラッグで広げた高さを下限として保持（自動縮小で戻さない）
+          userMinHeightRef.current = Math.max(minHeightPx, el.offsetHeight);
+          setHeightPx(Math.max(heightPx, el.offsetHeight));
+        }
+        onMouseUp?.(e);
+      }}
       {...props}
     />
   );

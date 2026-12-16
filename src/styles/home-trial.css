@@ -3844,6 +3844,19 @@
 .morning-evening-container .trial-form-block-l3 .form-row:last-child {
   margin-bottom: 0;
 }
+
+/* 気づきノート入力: コミュニケーション入力と同様に縦方向へ拡げ可能＋内部スクロール */
+.trial-autosize-textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 96px;
+  line-height: 1.5;
+  resize: vertical;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
 .morning-evening-container .trial-l3-label {
   display: block;
   margin: 0.35rem 0 0.25rem;
