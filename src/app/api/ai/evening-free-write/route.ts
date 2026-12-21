@@ -19,7 +19,7 @@ type FreeWriteRequestBody = {
 };
 
 export const runtime = 'nodejs';
-export const maxDuration = 90;
+export const maxDuration = 60;
 
 const GCP_SA_KEY_JSON_ENV = 'GCP_SA_KEY_JSON';
 
@@ -119,7 +119,7 @@ export async function POST(request: NextRequest) {
           responseMimeType: 'application/json',
         },
       }),
-      signal: AbortSignal.timeout(80000),
+      signal: AbortSignal.timeout(55000),
       cache: 'no-store',
     });
 
