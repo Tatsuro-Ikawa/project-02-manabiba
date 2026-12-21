@@ -14,6 +14,8 @@ import {
 } from '@/lib/firestore';
 import { formatDateKeySlashWeekdayJa, getJsWeekdayInTokyo, getTodayDateKeyTokyo } from '@/lib/journalWeek';
 import { useJournalDatePopupSetting } from '@/hooks/useJournalDatePopupSetting';
+import { useJournalFreeWriteSetting } from '@/hooks/useJournalFreeWriteSetting';
+import EveningFreeWritePanel from '@/components/trial/EveningFreeWritePanel';
 import { buildJsonAuthHeaders } from '@/lib/clientAuthHeaders';
 import { messageFromApiErrorPayload } from '@/lib/apiErrorMessage';
 import {
@@ -159,6 +161,7 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
   const [aiSaving, setAiSaving] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const { enabled: datePopupEnabled } = useJournalDatePopupSetting();
+  const { enabled: freeWriteEnabled } = useJournalFreeWriteSetting();
   const [textFieldFocused, setTextFieldFocused] = useState(false);
 
   const inputDisabled = saving || !canEdit;
@@ -210,6 +213,7 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
           morningActionContentText: null,
           morningImagingDone: null,
           eveningExecution: null,
+          eveningFreeWriteText: null,
           eveningSpecificActionsText: null,
           eveningResultText: null,
           eveningResultExecutionText: null,
@@ -779,6 +783,23 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
             気づき
           </h4>
           <div className="trial-form-block-l3">
+            {freeWriteEnabled ? (
+              <EveningFreeWritePanel
+                data={data}
+                setData={setData}
+                savePatch={savePatch}
+                user={user}
+                canEdit={canEdit}
+                inputDisabled={inputDisabled}
+                level={level}
+                actionReferenceText={aiActionReferenceText}
+                aiRunCount={aiRunCount}
+                onComment={(comment) => {
+                  setAiError(null);
+                  setAiSuggestion(comment);
+                }}
+              />
+            ) : null}
             <EveningQuestionField
               label="今日印象に残ったできごとは何でしたか？"
               value={data.eveningResultExecutionText ?? ''}
@@ -897,7 +918,11 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
                       </div>
                     </>
                   ) : (
-                    <p className="text-xs text-gray-500">「Aiコーチへ送信」の結果がここに表示されます。</p>
+                    <p className="text-xs text-gray-500">
+                      {freeWriteEnabled
+                        ? '「Aiで整理する」または「Aiコーチへ送信」の結果がここに表示されます。'
+                        : '「Aiコーチへ送信」の結果がここに表示されます。'}
+                    </p>
                   )}
                 </div>
               </>

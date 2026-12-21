@@ -8,6 +8,7 @@ import LeftSidebar from '@/components/proto/LeftSidebar';
 import { useJournalDetailLevel } from '@/context/JournalDetailLevelContext';
 import { useAuth } from '@/hooks/useAuth';
 import { useJournalDatePopupSetting } from '@/hooks/useJournalDatePopupSetting';
+import { useJournalFreeWriteSetting } from '@/hooks/useJournalFreeWriteSetting';
 import { useStartProgramAppSettings } from '@/hooks/useStartProgramAppSettings';
 import { useStep03CandidateMax } from '@/hooks/useStep03CandidateMax';
 import { updateCoachShareDefaults, updateTrialAffirmationUiMetaFields, updateWeeklyAiReportWriteMode } from '@/lib/firestore';
@@ -72,6 +73,12 @@ export default function AppSettingsPage() {
     hydrated: datePopupHydrated,
   } = useJournalDatePopupSetting();
   const [draftJournalDatePopup, setDraftJournalDatePopup] = useState(false);
+  const {
+    enabled: journalFreeWrite,
+    setEnabled: setJournalFreeWrite,
+    hydrated: freeWriteHydrated,
+  } = useJournalFreeWriteSetting();
+  const [draftJournalFreeWrite, setDraftJournalFreeWrite] = useState(true);
   const { user, userProfile, refreshUserProfile, loading } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [draft, setDraft] = useState<JournalDetailLevel>(level);
@@ -96,6 +103,10 @@ export default function AppSettingsPage() {
   useEffect(() => {
     if (datePopupHydrated) setDraftJournalDatePopup(journalDatePopup);
   }, [datePopupHydrated, journalDatePopup]);
+
+  useEffect(() => {
+    if (freeWriteHydrated) setDraftJournalFreeWrite(journalFreeWrite);
+  }, [freeWriteHydrated, journalFreeWrite]);
 
   useEffect(() => {
     if (journalHydrated) setDraft(level);
@@ -142,6 +153,7 @@ export default function AppSettingsPage() {
       saveStartSettings({ step04ReasonMin: limits.min, step04ReasonMax: limits.max });
       if (showKizukiSettings) {
         setJournalDatePopup(draftJournalDatePopup);
+        setJournalFreeWrite(draftJournalFreeWrite);
         setDefaultLevel(draft);
         if (user) {
           await updateWeeklyAiReportWriteMode(user.uid, aiWriteMode);
@@ -168,6 +180,7 @@ export default function AppSettingsPage() {
     draft,
     draftCandidateMax,
     draftJournalDatePopup,
+    draftJournalFreeWrite,
     draftReasonMax,
     draftReasonMin,
     journalShareDefaultOn,
@@ -176,6 +189,7 @@ export default function AppSettingsPage() {
     setCandidateMax,
     setDefaultLevel,
     setJournalDatePopup,
+    setJournalFreeWrite,
     showAffirmationEditPreview,
     showKizukiSettings,
     user,
@@ -376,6 +390,38 @@ export default function AppSettingsPage() {
                           onChange={() => setDraftJournalDatePopup(false)}
                         />{' '}
                         表示しない（既定）
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="action-sub-section" data-section="journal-free-write">
+                    <h3>気づきノート：今日のこと（自由に書く）</h3>
+                    <p className="text-sm text-gray-600 mb-2">
+                      晩の「◇気づき」の先頭に、今日の出来事・感想・学びを自由に書く欄を表示します。書いた内容を Ai
+                      が整理して、記入欄の下書きと Aiコーチからのコメントを作ります。質問に順に答える書き方だけにしたい場合は「表示しない」を選んでください。この端末のブラウザに保存されます。
+                    </p>
+                    <div className="radio-group" role="radiogroup" aria-label="今日のこと（自由に書く）の表示">
+                      <label>
+                        <input
+                          type="radio"
+                          name="journal-free-write"
+                          value="on"
+                          checked={draftJournalFreeWrite}
+                          disabled={!freeWriteHydrated}
+                          onChange={() => setDraftJournalFreeWrite(true)}
+                        />{' '}
+                        表示する（既定）
+                      </label>
+                      <label>
+                        <input
+                          type="radio"
+                          name="journal-free-write"
+                          value="off"
+                          checked={!draftJournalFreeWrite}
+                          disabled={!freeWriteHydrated}
+                          onChange={() => setDraftJournalFreeWrite(false)}
+                        />{' '}
+                        表示しない
                       </label>
                     </div>
                   </div>

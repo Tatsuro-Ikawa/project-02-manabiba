@@ -104,6 +104,7 @@
 | morningActionContentTextEncrypted | string \| null | 今日の行動 — 行動内容 |
 | morningImagingDone | bool \| null | 「今日の行動のイメージング」完了（**詳細のみ**表示・§4.z） |
 | eveningExecution | string \| null | `'done' \| 'partial' \| 'none'`。UI ラベル（§4.z）: およそできた／まあまあできた／あまりできなかった |
+| eveningFreeWriteTextEncrypted | string \| null | 「今日のこと（自由に書く）」の原文（Ai 整理の入力・再分析用。[15_EVENING_FREE_WRITE_AI_SPEC.md](./15_EVENING_FREE_WRITE_AI_SPEC.md)） |
 | eveningSpecificActionsTextEncrypted | string \| null | 行動の振り返り文（**詳細のみ**。`eveningExecution` が done/partial/none で表示。ラベル: done/partial＝「どのように行動できましたか？」、none＝「あまりできなかった振り返りは？」） |
 | eveningResultTextEncrypted | string \| null | **UI 非表示**（§4.z）。読取時フォールバック用に保持 |
 | eveningResultExecutionTextEncrypted | string \| null | 「今日印象に残ったできごとは何でしたか？」（§4.z 項目3） |

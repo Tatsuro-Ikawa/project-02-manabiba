@@ -464,6 +464,8 @@ UI 見出しは **疑問形・丁寧語**で統一（モック準拠）。欄ラ
 
 **実装状況（2026-07-03）**: 朝・晩 UI（§4.z）、`journalDetailLevel.ts`（晩）、AI API・入力連結、週次 Aiレポート入力・朝記号（イメージング除外）は反映済み。
 
+**追記（2026-12-21）**: ◇気づきの先頭に「今日のこと（自由に書く）」と Ai 整理を追加（設定で切替・既定は表示）。仕様は [15_EVENING_FREE_WRITE_AI_SPEC.md](./15_EVENING_FREE_WRITE_AI_SPEC.md)。質問欄・Aiコーチへ送信は従来どおり（1日の Ai 上限 3 回は共用）。
+
 **追記（2026-11-23）**:
 - 晩 1.a は `eveningExecution` が `none` のときも表示（ラベル「あまりできなかった振り返りは？」）。保存欄は従来どおり `eveningSpecificActionsText`。
 - 「明日／来週／来月の行動に反映」成功後は「反映済み」表示（`eveningTomorrowReflectedAt` / `nextWeekReflectedAt` / `nextMonthReflectedAt`）。元の欄を編集すると解除。空欄のみコピーの方針は変更なし。

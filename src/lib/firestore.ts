@@ -589,6 +589,8 @@ export type Trial4wDailyPlain = {
   morningImagingDone: boolean | null;
 
   eveningExecution: Trial4wEveningExecution | null;
+  /** 晩「今日のこと（自由に書く）」の原文。Ai 整理の入力・再分析用 */
+  eveningFreeWriteText: string | null;
   eveningSpecificActionsText: string | null;
   eveningResultText: string | null;
   eveningResultExecutionText: string | null;
@@ -630,6 +632,7 @@ export type Trial4wDailyEncrypted = {
   morningImagingDone: boolean | null;
 
   eveningExecution: Trial4wEveningExecution | null;
+  eveningFreeWriteTextEncrypted?: string | null;
   eveningSpecificActionsTextEncrypted: string | null;
   eveningResultTextEncrypted: string | null;
   eveningResultExecutionTextEncrypted: string | null;
@@ -704,6 +707,7 @@ function emptyTrial4wDailyPlain(dk: string, sharedWithCoachDefault = false): Tri
     morningActionContentText: null,
     morningImagingDone: null,
     eveningExecution: null,
+    eveningFreeWriteText: null,
     eveningSpecificActionsText: null,
     eveningResultText: null,
     eveningResultExecutionText: null,
@@ -781,6 +785,7 @@ export async function getTrial4wDailyPlain(
       data.eveningExecution === 'done' || data.eveningExecution === 'partial' || data.eveningExecution === 'none'
         ? data.eveningExecution
         : null,
+    eveningFreeWriteText: await decryptOrNull(data.eveningFreeWriteTextEncrypted ?? null),
     eveningSpecificActionsText: await decryptOrNull(data.eveningSpecificActionsTextEncrypted),
     eveningResultText,
     eveningResultExecutionText,
@@ -883,6 +888,7 @@ export async function listJournalDailyPlainInRange(params: {
         raw.eveningExecution === 'done' || raw.eveningExecution === 'partial' || raw.eveningExecution === 'none'
           ? raw.eveningExecution
           : null,
+      eveningFreeWriteText: await decryptOrNull(raw.eveningFreeWriteTextEncrypted ?? null),
       eveningSpecificActionsText: await decryptOrNull(raw.eveningSpecificActionsTextEncrypted),
       eveningResultText,
       eveningResultExecutionText,
@@ -998,6 +1004,9 @@ export async function saveTrial4wDailyPlain(params: {
   }
   if ('morningActionContentText' in params.patch) {
     encFields.push(['morningActionContentTextEncrypted', normalizeText(params.patch.morningActionContentText)]);
+  }
+  if ('eveningFreeWriteText' in params.patch) {
+    encFields.push(['eveningFreeWriteTextEncrypted', normalizeText(params.patch.eveningFreeWriteText)]);
   }
   if ('eveningSpecificActionsText' in params.patch) {
     encFields.push(['eveningSpecificActionsTextEncrypted', normalizeText(params.patch.eveningSpecificActionsText)]);
