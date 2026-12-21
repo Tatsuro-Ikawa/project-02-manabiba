@@ -65,7 +65,7 @@ export default function Step00WorksheetPane() {
 
   return (
     <div className="seven-steps-worksheet seven-steps-worksheet--step00">
-      <h2 className="seven-steps-worksheet-heading">自分の声、聴いていますか？</h2>
+      <h2 className="seven-steps-worksheet-heading">こころの声　聞いていますか？</h2>
       <p className="seven-steps-worksheet-lead">言葉にする練習をしてみましょう</p>
       <p className="seven-steps-worksheet-body">
         言語化とは、まだ言葉になっていない感じや気づきを、自分の言葉にしてみることです。正解はありません。短くて大丈夫です。ここで書いた言葉は、次の Step1 と Step2 の出発点になります。

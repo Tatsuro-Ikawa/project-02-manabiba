@@ -31,7 +31,8 @@ export default function StepPaneNavigator({
   if (!step) return null;
 
   const tabs = PANE_TABS.filter((t) => step.panes.includes(t.id));
-  if (tabs.length === 0) return null;
+  // ペインが1つだけの Step（例: Step0）では切替ピル自体を出さない
+  if (tabs.length < 2) return null;
 
   return (
     <div

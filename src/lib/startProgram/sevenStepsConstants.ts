@@ -18,8 +18,9 @@ export const SEVEN_STEPS: SevenStepsStepDef[] = [
   {
     index: 0,
     slug: 'step00',
-    title: '自分の声、聴いていますか？',
-    panes: ['guide', 'worksheet'],
+    title: 'こころの声　聞いていますか？',
+    /** WS 実装は残すが、現状は説明シートのみ表示（ピル切替なし） */
+    panes: ['guide'],
     guidePath: '/start-program/seven-steps/step00/guide.md',
   },
   {
