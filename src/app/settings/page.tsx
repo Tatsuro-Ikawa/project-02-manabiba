@@ -9,6 +9,10 @@ import { useJournalDetailLevel } from '@/context/JournalDetailLevelContext';
 import { useAuth } from '@/hooks/useAuth';
 import { useJournalDatePopupSetting } from '@/hooks/useJournalDatePopupSetting';
 import { useJournalFreeWriteSetting } from '@/hooks/useJournalFreeWriteSetting';
+import {
+  useJournalTextareaScrollSetting,
+  type JournalTextareaScrollMode,
+} from '@/hooks/useJournalTextareaScrollSetting';
 import { useStartProgramAppSettings } from '@/hooks/useStartProgramAppSettings';
 import { useStep03CandidateMax } from '@/hooks/useStep03CandidateMax';
 import { updateCoachShareDefaults, updateTrialAffirmationUiMetaFields, updateWeeklyAiReportWriteMode } from '@/lib/firestore';
@@ -79,6 +83,13 @@ export default function AppSettingsPage() {
     hydrated: freeWriteHydrated,
   } = useJournalFreeWriteSetting();
   const [draftJournalFreeWrite, setDraftJournalFreeWrite] = useState(true);
+  const {
+    mode: journalTextareaScroll,
+    setMode: setJournalTextareaScroll,
+    hydrated: textareaScrollHydrated,
+  } = useJournalTextareaScrollSetting();
+  const [draftJournalTextareaScroll, setDraftJournalTextareaScroll] =
+    useState<JournalTextareaScrollMode>('focused');
   const { user, userProfile, refreshUserProfile, loading } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [draft, setDraft] = useState<JournalDetailLevel>(level);
@@ -107,6 +118,10 @@ export default function AppSettingsPage() {
   useEffect(() => {
     if (freeWriteHydrated) setDraftJournalFreeWrite(journalFreeWrite);
   }, [freeWriteHydrated, journalFreeWrite]);
+
+  useEffect(() => {
+    if (textareaScrollHydrated) setDraftJournalTextareaScroll(journalTextareaScroll);
+  }, [textareaScrollHydrated, journalTextareaScroll]);
 
   useEffect(() => {
     if (journalHydrated) setDraft(level);
@@ -154,6 +169,7 @@ export default function AppSettingsPage() {
       if (showKizukiSettings) {
         setJournalDatePopup(draftJournalDatePopup);
         setJournalFreeWrite(draftJournalFreeWrite);
+        setJournalTextareaScroll(draftJournalTextareaScroll);
         setDefaultLevel(draft);
         if (user) {
           await updateWeeklyAiReportWriteMode(user.uid, aiWriteMode);
@@ -181,6 +197,7 @@ export default function AppSettingsPage() {
     draftCandidateMax,
     draftJournalDatePopup,
     draftJournalFreeWrite,
+    draftJournalTextareaScroll,
     draftReasonMax,
     draftReasonMin,
     journalShareDefaultOn,
@@ -190,6 +207,7 @@ export default function AppSettingsPage() {
     setDefaultLevel,
     setJournalDatePopup,
     setJournalFreeWrite,
+    setJournalTextareaScroll,
     showAffirmationEditPreview,
     showKizukiSettings,
     user,
@@ -394,13 +412,44 @@ export default function AppSettingsPage() {
                     </div>
                   </div>
 
+                  <div className="action-sub-section" data-section="journal-textarea-scroll">
+                    <h3>気づきノート：入力欄のスクロール</h3>
+                    <p className="text-sm text-gray-600 mb-2">
+                      朝・晩・週・月の文章入力欄の上で、マウスホイールや指で上下に動かしたときの動きです。右下のマークで枠を広げる操作は、どちらの設定でも使えます。この端末のブラウザに保存されます。
+                    </p>
+                    <div className="radio-group" role="radiogroup" aria-label="入力欄のスクロール">
+                      <label>
+                        <input
+                          type="radio"
+                          name="journal-textarea-scroll"
+                          value="focused"
+                          checked={draftJournalTextareaScroll === 'focused'}
+                          disabled={!textareaScrollHydrated}
+                          onChange={() => setDraftJournalTextareaScroll('focused')}
+                        />{' '}
+                        入力中だけ枠の中をスクロールする（既定）
+                      </label>
+                      <label>
+                        <input
+                          type="radio"
+                          name="journal-textarea-scroll"
+                          value="always"
+                          checked={draftJournalTextareaScroll === 'always'}
+                          disabled={!textareaScrollHydrated}
+                          onChange={() => setDraftJournalTextareaScroll('always')}
+                        />{' '}
+                        いつでも枠の中をスクロールする
+                      </label>
+                    </div>
+                  </div>
+
                   <div className="action-sub-section" data-section="journal-free-write">
-                    <h3>気づきノート：今日のこと（自由に書く）</h3>
+                    <h3>気づきノート：今日の振り返り（自由に書く）</h3>
                     <p className="text-sm text-gray-600 mb-2">
                       晩の「◇気づき」の先頭に、今日の出来事・感想・学びを自由に書く欄を表示します。書いた内容を Ai
                       が整理して、記入欄の下書きと Aiコーチからのコメントを作ります。質問に順に答える書き方だけにしたい場合は「表示しない」を選んでください。この端末のブラウザに保存されます。
                     </p>
-                    <div className="radio-group" role="radiogroup" aria-label="今日のこと（自由に書く）の表示">
+                    <div className="radio-group" role="radiogroup" aria-label="今日の振り返り（自由に書く）の表示">
                       <label>
                         <input
                           type="radio"

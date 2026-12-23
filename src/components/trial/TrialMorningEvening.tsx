@@ -381,7 +381,7 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
     }
     if (!canRunAiSuggestion) {
       setAiError(
-        `気づき・学びの入力（項目a〜f）を合わせて${MIN_REFLECTION_TEXT_CHARS}文字以上入力してから実行してください。`
+        `気づき・学びの入力を合わせて${MIN_REFLECTION_TEXT_CHARS}文字以上入力してから実行してください。`
       );
       return;
     }
@@ -801,7 +801,7 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
               />
             ) : null}
             <EveningQuestionField
-              label="今日印象に残ったできごとは何でしたか？"
+              label="印象に残ったできごと"
               value={data.eveningResultExecutionText ?? ''}
               saving={inputDisabled}
               onChange={(v) =>
@@ -811,7 +811,7 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
             />
             {journalShowEveningEmotionThought(level) ? (
               <EveningQuestionField
-                label="その時、どんな気持ちになりましたか？"
+                label="その時の気持ち（感情や感覚も含む）"
                 value={data.eveningEmotionThoughtText ?? ''}
                 saving={inputDisabled}
                 onChange={(v) =>
@@ -822,7 +822,7 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
             ) : null}
             {journalShowEveningReflectionThought(level) ? (
               <EveningQuestionField
-                label="その時、どのような考えが思い浮かびましたか？"
+                label="その時の思い浮かんだ考え"
                 value={data.eveningReflectionThoughtText ?? ''}
                 saving={inputDisabled}
                 onChange={(v) =>
@@ -833,7 +833,7 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
             ) : null}
             {journalShowEveningInsightFollowUp(level) ? (
               <EveningQuestionField
-                label="そこから、なにか気づくことはありましたか？"
+                label="そこからの気づき"
                 value={data.eveningBrakeWorkedText ?? ''}
                 saving={inputDisabled}
                 onChange={(v) =>
@@ -843,7 +843,7 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
               />
             ) : null}
             <EveningQuestionField
-              label="この出来事から何を学びましたか？"
+              label="今日の出来事からの学び"
               value={data.eveningInsightText ?? ''}
               saving={inputDisabled}
               onChange={(v) => setData((prev) => (prev ? { ...prev, eveningInsightText: v } : prev))}
@@ -851,7 +851,7 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
             />
             {journalShowEveningImprovement(level) ? (
               <EveningQuestionField
-                label="今日の学びをどう明日に活かしますか？"
+                label="今日の学びを活かすには"
                 value={data.eveningImprovementText ?? ''}
                 saving={inputDisabled}
                 onChange={(v) =>
@@ -864,7 +864,7 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
             {journalShowEveningAiCoach(level) ? (
               <>
                 <EveningQuestionField
-                  label="Aiコーチに聞きたい事はありますか？"
+                  label="Aiコーチに聞きたい事"
                   value={data.eveningAiQuestionText ?? ''}
                   saving={inputDisabled}
                   onChange={(v) =>
@@ -888,7 +888,7 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
                   ) : null}
                   {!canRunAiSuggestion && !isAiRunLimitReached ? (
                     <p className="text-xs text-gray-600">
-                      気づき・学びの入力（項目a〜f）を合わせて{MIN_REFLECTION_TEXT_CHARS}文字以上入力すると実行できます。
+                      気づき・学びの入力を合わせて{MIN_REFLECTION_TEXT_CHARS}文字以上入力すると実行できます。
                     </p>
                   ) : null}
                   {aiLoading ? (

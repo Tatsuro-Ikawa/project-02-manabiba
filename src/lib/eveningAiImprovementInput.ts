@@ -15,27 +15,27 @@ const REFLECTION_SECTIONS: Array<{
   getValue: (d: Trial4wDailyPlain) => string | null | undefined;
 }> = [
   {
-    heading: '今日印象に残ったできごとは何でしたか？',
+    heading: '印象に残ったできごと',
     getValue: (d) => d.eveningResultExecutionText,
   },
   {
-    heading: 'その時、どんな気持ちになりましたか？',
+    heading: 'その時の気持ち（感情や感覚も含む）',
     getValue: (d) => d.eveningEmotionThoughtText,
   },
   {
-    heading: 'その時、どのような考えが思い浮かびましたか？',
+    heading: 'その時の思い浮かんだ考え',
     getValue: (d) => d.eveningReflectionThoughtText,
   },
   {
-    heading: 'そこから、なにか気づくことはありましたか？',
+    heading: 'そこからの気づき',
     getValue: (d) => d.eveningBrakeWorkedText,
   },
   {
-    heading: 'この出来事から何を学びましたか？',
+    heading: '今日の出来事からの学び',
     getValue: (d) => d.eveningInsightText,
   },
   {
-    heading: '今日の学びをどう明日に活かしますか？',
+    heading: '今日の学びを活かすには',
     getValue: (d) => d.eveningImprovementText,
   },
 ];
@@ -89,13 +89,13 @@ function buildPromptHeader(hasActionReference: boolean): string[] {
   lines.push(
     '',
     '【入力項目】',
-    'a.今日印象に残ったできごとは何でしたか？',
-    'b.その時、どんな気持ちになりましたか？',
-    'c.その時、どのような考えが思い浮かびましたか？',
-    'd.そこから、なにか気づくことはありましたか？',
-    'e.この出来事から何を学びましたか？',
-    'f.今日の学びをどう明日に活かしますか？',
-    'g.Aiコーチに聞きたい事はありますか？',
+    'a.印象に残ったできごと',
+    'b.その時の気持ち（感情や感覚も含む）',
+    'c.その時の思い浮かんだ考え',
+    'd.そこからの気づき',
+    'e.今日の出来事からの学び',
+    'f.今日の学びを活かすには',
+    'g.Aiコーチに聞きたい事',
     ''
   );
   return lines;

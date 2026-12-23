@@ -3933,8 +3933,12 @@
   line-height: 1.5;
   resize: vertical;
   overflow-x: hidden;
-  overflow-y: auto;
+  overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
+}
+/* 入力中、または設定「いつでも枠の中をスクロール」のときだけ枠内スクロールを有効にする */
+.trial-autosize-textarea.is-scrollable {
+  overflow-y: auto;
   overscroll-behavior: contain;
 }
 .morning-evening-container .trial-l3-label {

@@ -8,7 +8,7 @@ import type { Trial4wDailyPlain } from '@/lib/firestore';
  */
 
 /** Ai 整理を実行できる自由記述の最小文字数（Unicode） */
-export const FREE_WRITE_MIN_CHARS = 500;
+export const FREE_WRITE_MIN_CHARS = 200;
 /** 自由記述の受付上限（サーバ側ガード） */
 export const FREE_WRITE_MAX_CHARS = 6000;
 
@@ -117,7 +117,7 @@ export function buildFreeWritePrompt(params: {
     '---',
     '',
     ...(actionRef ? ['【行動の参照情報】', actionRef, ''] : []),
-    '【今日のこと（クライアントの自由記述）】',
+    '【今日の振り返り（クライアントの自由記述）】',
     params.freeText.trim(),
   ]
     .filter((line): line is string => line !== null)

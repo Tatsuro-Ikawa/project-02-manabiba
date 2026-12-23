@@ -61,12 +61,12 @@ export function buildWeeklyAiReportInputFromDailies(
     );
 
     lines.push('【気づき】');
-    lines.push(`- 今日印象に残ったできごとは何でしたか？: ${nz(d?.eveningResultExecutionText)}`);
-    lines.push(`- その時、どんな気持ちになりましたか？: ${nz(d?.eveningEmotionThoughtText)}`);
-    lines.push(`- その時、どのような考えが思い浮かびましたか？: ${nz(d?.eveningReflectionThoughtText)}`);
-    lines.push(`- そこから、なにか気づくことはありましたか？: ${nz(d?.eveningBrakeWorkedText)}`);
-    lines.push(`- この出来事から何を学びましたか？: ${nz(d?.eveningInsightText)}`);
-    lines.push(`- 今日の学びをどう明日に活かしますか？: ${nz(d?.eveningImprovementText)}`);
+    lines.push(`- 印象に残ったできごと: ${nz(d?.eveningResultExecutionText)}`);
+    lines.push(`- その時の気持ち（感情や感覚も含む）: ${nz(d?.eveningEmotionThoughtText)}`);
+    lines.push(`- その時の思い浮かんだ考え: ${nz(d?.eveningReflectionThoughtText)}`);
+    lines.push(`- そこからの気づき: ${nz(d?.eveningBrakeWorkedText)}`);
+    lines.push(`- 今日の出来事からの学び: ${nz(d?.eveningInsightText)}`);
+    lines.push(`- 今日の学びを活かすには: ${nz(d?.eveningImprovementText)}`);
 
     lines.push('【明日の行動】');
     lines.push(`- 明日の行動目標: ${eveningTomorrowGoal(d)}`);

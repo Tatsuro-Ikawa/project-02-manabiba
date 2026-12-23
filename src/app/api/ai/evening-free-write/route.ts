@@ -64,13 +64,13 @@ export async function POST(request: NextRequest) {
   const freeChars = countFreeWriteChars(freeText);
   if (freeChars < FREE_WRITE_MIN_CHARS) {
     return NextResponse.json(
-      { error: `今日のことは ${FREE_WRITE_MIN_CHARS} 文字以上書いてから実行してください（現在 ${freeChars} 文字）。` },
+      { error: `今日の振り返りは ${FREE_WRITE_MIN_CHARS} 文字以上書いてから実行してください（現在 ${freeChars} 文字）。` },
       { status: 400 }
     );
   }
   if (freeChars > FREE_WRITE_MAX_CHARS) {
     return NextResponse.json(
-      { error: `今日のことは ${FREE_WRITE_MAX_CHARS} 文字以内にしてください（現在 ${freeChars} 文字）。` },
+      { error: `今日の振り返りは ${FREE_WRITE_MAX_CHARS} 文字以内にしてください（現在 ${freeChars} 文字）。` },
       { status: 400 }
     );
   }

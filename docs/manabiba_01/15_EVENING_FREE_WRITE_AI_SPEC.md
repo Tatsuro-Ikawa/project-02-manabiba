@@ -27,7 +27,7 @@
 | 質問形式との関係 | **並存**。「今日のこと（自由に書く）」欄の表示は設定で切り替え。**既定は表示する** |
 | 対象者の説明 | 性別には触れない |
 | Ai の実行 | **1回の実行**で「記入欄の下書き」と「Aiコーチからのコメント（明日へのアドバイスを含む）」をまとめて生成 |
-| 最低文字数 | 自由記述は **500 文字以上**で Ai 整理を実行可能（暫定） |
+| 最低文字数 | 自由記述は **200 文字以上**で Ai 整理を実行可能（2026-12-23 に 500 から変更。テストで調整） |
 | 出力の量 | 従来の晩 Ai の **3倍**（トークン上限・各欄・コメント）。テスト後に上限を決める |
 | 外面の細かさ | **1つの欄**にまとめ、本文内の見出し【人】【出来事】【社会】で分ける |
 | コーチ共有 | 本人が書いた部分と Ai が整理した部分を**区別しない** |
@@ -123,7 +123,7 @@
 |------|------|
 | 認可 | `kizuki.morning_evening.ai_comment`（従来の晩 Ai と同じ） |
 | リクエスト | `{ freeText: string, actionReferenceText?: string }`。`actionReferenceText` は朝の行動目標・行動内容と晩の満足度（`buildEveningActionReferenceText`） |
-| 入力条件 | `freeText` が **500 文字以上・6000 文字以内**（Unicode） |
+| 入力条件 | `freeText` が **200 文字以上・6000 文字以内**（Unicode） |
 | 応答 | `{ fields: { outer, emotion, thought, action, awareness, learning, tomorrow }, comment, usageTotalTokenCount? }` |
 | モデル | `VERTEX_AI_GEMINI_MODEL`（既定 `gemini-3.8-flash`）。`responseMimeType: application/json` |
 | タイムアウト | 55 秒（関数の上限 60 秒。Vercel の全プランで設定可能な値） |
@@ -134,7 +134,7 @@
 
 | 定数 | 値 | 根拠 |
 |------|----|------|
-| `FREE_WRITE_MIN_CHARS` | 500 | 決定事項 |
+| `FREE_WRITE_MIN_CHARS` | 200 | 2026-12-23 変更（当初 500） |
 | `FREE_WRITE_MAX_CHARS` | 6000 | 入力の安全上限 |
 | `FREE_WRITE_FIELD_MAX_CHARS` | 300 | 各欄の目安 100 字 × 3 |
 | `FREE_WRITE_COMMENT_TARGET_MIN`〜`MAX` | 1200〜1500 | 従来コメント 400〜500 字 × 3 |

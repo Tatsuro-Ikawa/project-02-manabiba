@@ -160,9 +160,9 @@ export default function EveningFreeWritePanel({
   return (
     <div className="evening-free-write">
       <div className="form-row">
-        <span className="trial-l3-label">今日のこと（自由に書く）</span>
+        <span className="trial-l3-label">今日の振り返り（自由に書く）</span>
         <p className="text-xs text-gray-600 evening-free-write-hint">
-          今日の出来事、感じたこと、考えたこと、学んだことを、思いつくままに書いてください。順番や形式は自由です。
+          今日の出来事、感じたこと、考えたこと、学んだことを、明日への改善など思いつくままに書いてください。順番や形式は自由です。
           「Aiで整理する」を押すと、下の記入欄の下書きと、Aiコーチからのコメントを作ります。
         </p>
         <AutosizeTextarea
@@ -180,7 +180,8 @@ export default function EveningFreeWritePanel({
           className={`text-xs evening-free-write-count${chars >= FREE_WRITE_MIN_CHARS ? ' is-ready' : ''}`}
           aria-live="polite"
         >
-          {chars} 文字
+          {chars}
+          {' 文字'}
           {chars < FREE_WRITE_MIN_CHARS
             ? `（あと ${FREE_WRITE_MIN_CHARS - chars} 文字で Ai 整理できます）`
             : chars > FREE_WRITE_MAX_CHARS
