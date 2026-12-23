@@ -9,6 +9,7 @@ import {
 } from '@/lib/eveningAiImprovementInput';
 import { getAdminUserProfile } from '@/lib/server/adminUserProfile';
 import { requireBearerUid } from '@/lib/server/bearerAuth';
+import { recordAiUsageFromRequest } from '@/lib/server/aiUsageStore';
 
 type ImprovementRequestBody = {
   reflectionText?: unknown;
@@ -225,6 +226,7 @@ export async function POST(request: NextRequest) {
       httpError?: string;
       usageTotalTokenCount?: number;
     }> => {
+      const callStarted = Date.now();
       const aiRes = await fetch(endpoint, {
         method: 'POST',
         headers: {
@@ -249,7 +251,12 @@ export async function POST(request: NextRequest) {
         candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
         promptFeedback?: { blockReason?: string };
         error?: { message?: string; code?: number; status?: string };
-        usageMetadata?: { totalTokenCount?: number };
+        usageMetadata?: {
+          totalTokenCount?: number;
+          promptTokenCount?: number;
+          candidatesTokenCount?: number;
+          thoughtsTokenCount?: number;
+        };
       };
       try {
         aiJson = rawBody ? (JSON.parse(rawBody) as typeof aiJson) : {};
@@ -260,6 +267,13 @@ export async function POST(request: NextRequest) {
             rawBody.length > 2000 ? `${rawBody.slice(0, 2000)}…` : rawBody
           );
         }
+        await recordAiUsageFromRequest(request, {
+          feature: 'evening_comment',
+          model,
+          status: 'error',
+          durationMs: Date.now() - callStarted,
+          inputChars: countChars(promptText),
+        });
         return {
           suggestion: '',
           charCount: 0,
@@ -281,6 +295,14 @@ export async function POST(request: NextRequest) {
           vertexErrMsg ||
           (rawBody.length > 280 ? `${rawBody.slice(0, 280)}…` : rawBody) ||
           'Vertex AI API の呼び出しに失敗しました。';
+        await recordAiUsageFromRequest(request, {
+          feature: 'evening_comment',
+          model,
+          status: 'error',
+          usage: aiJson.usageMetadata,
+          durationMs: Date.now() - callStarted,
+          inputChars: countChars(promptText),
+        });
         return { suggestion: '', charCount: 0, httpError: `Vertex AI エラー（${aiRes.status}）: ${detail}` };
       }
 
@@ -292,6 +314,15 @@ export async function POST(request: NextRequest) {
           .join('')
           .trim() || '';
       const trimmed = trimToSentenceBoundary(suggestion, MAX_SUGGESTION_CHARS);
+      await recordAiUsageFromRequest(request, {
+        feature: 'evening_comment',
+        model,
+        status: blockReason ? 'blocked' : trimmed ? 'success' : 'error',
+        usage: aiJson.usageMetadata,
+        durationMs: Date.now() - callStarted,
+        inputChars: countChars(promptText),
+        outputChars: countChars(trimmed),
+      });
       return {
         suggestion: trimmed,
         charCount: countChars(trimmed),
@@ -388,6 +419,12 @@ export async function POST(request: NextRequest) {
       );
     }
     if (isFetchAbortOrTimeout(e)) {
+      await recordAiUsageFromRequest(request, {
+        feature: 'evening_comment',
+        model,
+        status: 'timeout',
+        durationMs: 0,
+      });
       return NextResponse.json(
         { error: 'Aiコーチからのコメントの生成がタイムアウトしました。再実行してください。' },
         { status: 504 }

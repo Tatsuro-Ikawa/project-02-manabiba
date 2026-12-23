@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleAuth } from 'google-auth-library';
 import { guardAiEntitlement } from '@/lib/server/aiEntitlementGate';
+import { recordAiUsageFromRequest } from '@/lib/server/aiUsageStore';
 import { AI_REPORT_INPUT_MIN_TOTAL_CHARS } from '@/lib/journalAiReportWriteMode';
 
 type MonthlyReportRequestBody = {
@@ -213,6 +214,7 @@ export async function POST(request: NextRequest) {
     const modelResource = `projects/${project}/locations/${location}/publishers/google/models/${model}`;
     const endpoint = `https://aiplatform.googleapis.com/v1/${modelResource}:generateContent`;
 
+    const callStarted = Date.now();
     const aiRes = await fetch(endpoint, {
       method: 'POST',
       headers: {
@@ -236,12 +238,29 @@ export async function POST(request: NextRequest) {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
       promptFeedback?: { blockReason?: string };
       error?: { message?: string };
-      usageMetadata?: { totalTokenCount?: number };
+      usageMetadata?: {
+        totalTokenCount?: number;
+        promptTokenCount?: number;
+        candidatesTokenCount?: number;
+        thoughtsTokenCount?: number;
+      };
     };
+
+    const note = (status: 'success' | 'error' | 'blocked', outputChars?: number) =>
+      recordAiUsageFromRequest(request, {
+        feature: 'monthly_report',
+        model,
+        status,
+        usage: aiJson.usageMetadata,
+        durationMs: Date.now() - callStarted,
+        inputChars: countChars(monthlyInputText),
+        outputChars,
+      });
 
     try {
       aiJson = rawBody ? (JSON.parse(rawBody) as typeof aiJson) : {};
     } catch {
+      await note('error');
       return NextResponse.json(
         { error: `Vertex AI からの応答を解釈できませんでした（HTTP ${aiRes.status}）。` },
         { status: 502 }
@@ -250,6 +269,7 @@ export async function POST(request: NextRequest) {
 
     if (!aiRes.ok) {
       const detail = aiJson.error?.message || 'Vertex AI API の呼び出しに失敗しました。';
+      await note('error');
       return NextResponse.json({ error: `Vertex AI エラー（${aiRes.status}）: ${detail}` }, { status: 502 });
     }
 
@@ -261,6 +281,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (aiJson.promptFeedback?.blockReason) {
+      await note('blocked');
       return NextResponse.json(
         {
           error: `入力がポリシーにより処理されませんでした（${aiJson.promptFeedback.blockReason}）。表現を変えて再試行してください。`,
@@ -276,6 +297,7 @@ export async function POST(request: NextRequest) {
         .trim() || '';
 
     if (!text) {
+      await note('error');
       return NextResponse.json(
         { error: '月次 AI レポートを生成できませんでした（空の応答）。' },
         { status: 502 }
@@ -286,6 +308,7 @@ export async function POST(request: NextRequest) {
     try {
       parsed = JSON.parse(extractJsonCandidate(text)) as MonthlyReportSections;
     } catch {
+      await note('error', text.length);
       return NextResponse.json(
         { error: '月次 AI レポートの JSON 解析に失敗しました。再実行してください。' },
         { status: 502 }
@@ -301,6 +324,7 @@ export async function POST(request: NextRequest) {
 
     for (const k of requiredKeys) {
       if (typeof parsed[k] !== 'string' || !parsed[k].trim()) {
+        await note('error', text.length);
         return NextResponse.json(
           { error: `月次 AI レポートの必須項目が不足しています（${k}）。` },
           { status: 502 }
@@ -313,6 +337,7 @@ export async function POST(request: NextRequest) {
     for (const k of requiredKeys) {
       const chars = countChars(normalized[k]);
       if (chars < MIN_SECTION_CHARS) {
+        await note('error', text.length);
         return NextResponse.json(
           { error: `月次 AI レポートの文字数が短すぎます（${k}: ${chars}文字）。` },
           { status: 502 }
@@ -321,6 +346,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (totalChars(normalized) > MAX_TOTAL_CHARS) {
+      await note('error', totalChars(normalized));
       return NextResponse.json(
         { error: `月次 AI レポートの合計文字数が上限を超えました（${totalChars(normalized)}文字）。` },
         { status: 502 }
@@ -342,6 +368,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    await note('success', totalChars(normalized));
     return NextResponse.json({
       reports: normalized,
       charCountTotal: totalChars(normalized),
@@ -349,6 +376,12 @@ export async function POST(request: NextRequest) {
     });
   } catch (e) {
     if (isFetchAbortOrTimeout(e)) {
+      await recordAiUsageFromRequest(request, {
+        feature: 'monthly_report',
+        model,
+        status: 'timeout',
+        durationMs: 0,
+      });
       return NextResponse.json(
         { error: '月次 AI レポートの生成がタイムアウトしました。再実行してください。' },
         { status: 504 }

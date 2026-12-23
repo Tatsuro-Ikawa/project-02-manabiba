@@ -11,6 +11,7 @@ import {
 } from '@/lib/eveningFreeWriteAi';
 import { getAdminUserProfile } from '@/lib/server/adminUserProfile';
 import { requireBearerUid } from '@/lib/server/bearerAuth';
+import { recordAiUsageFromRequest } from '@/lib/server/aiUsageStore';
 
 type FreeWriteRequestBody = {
   freeText?: unknown;
@@ -107,6 +108,7 @@ export async function POST(request: NextRequest) {
 
     const modelResource = `projects/${project}/locations/${location}/publishers/google/models/${model}`;
     const endpoint = `https://aiplatform.googleapis.com/v1/${modelResource}:generateContent`;
+    const callStarted = Date.now();
     const aiRes = await fetch(endpoint, {
       method: 'POST',
       headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
@@ -128,11 +130,23 @@ export async function POST(request: NextRequest) {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }>;
       promptFeedback?: { blockReason?: string };
       error?: { message?: string };
-      usageMetadata?: { totalTokenCount?: number };
+      usageMetadata?: {
+        totalTokenCount?: number;
+        promptTokenCount?: number;
+        candidatesTokenCount?: number;
+        thoughtsTokenCount?: number;
+      };
     } = {};
     try {
       aiJson = rawBody ? (JSON.parse(rawBody) as typeof aiJson) : {};
     } catch {
+      await recordAiUsageFromRequest(request, {
+        feature: 'evening_free_write',
+        model,
+        status: 'error',
+        durationMs: Date.now() - callStarted,
+        inputChars: freeChars,
+      });
       return NextResponse.json(
         { error: `Vertex AI からの応答を解釈できませんでした（HTTP ${aiRes.status}）。` },
         { status: 502 }
@@ -141,10 +155,26 @@ export async function POST(request: NextRequest) {
     if (!aiRes.ok) {
       const detail = aiJson.error?.message || 'Vertex AI API の呼び出しに失敗しました。';
       console.error('ai/evening-free-write: vertex error', aiRes.status, detail);
+      await recordAiUsageFromRequest(request, {
+        feature: 'evening_free_write',
+        model,
+        status: 'error',
+        usage: aiJson.usageMetadata,
+        durationMs: Date.now() - callStarted,
+        inputChars: freeChars,
+      });
       return NextResponse.json({ error: `Vertex AI エラー（${aiRes.status}）: ${detail}` }, { status: 502 });
     }
     const blockReason = aiJson.promptFeedback?.blockReason;
     if (blockReason) {
+      await recordAiUsageFromRequest(request, {
+        feature: 'evening_free_write',
+        model,
+        status: 'blocked',
+        usage: aiJson.usageMetadata,
+        durationMs: Date.now() - callStarted,
+        inputChars: freeChars,
+      });
       return NextResponse.json(
         { error: `入力がポリシーにより処理されませんでした（${blockReason}）。表現を変えて再試行してください。` },
         { status: 422 }
@@ -163,6 +193,15 @@ export async function POST(request: NextRequest) {
         aiJson.candidates?.[0]?.finishReason,
         text.slice(0, 500)
       );
+      await recordAiUsageFromRequest(request, {
+        feature: 'evening_free_write',
+        model,
+        status: 'error',
+        usage: aiJson.usageMetadata,
+        durationMs: Date.now() - callStarted,
+        inputChars: freeChars,
+        outputChars: text.length,
+      });
       return NextResponse.json(
         { error: 'Aiの整理結果を読み取れませんでした。時間をおいて再実行してください。' },
         { status: 502 }
@@ -178,10 +217,25 @@ export async function POST(request: NextRequest) {
         ? `${result.comment}\n（使用トークン合計: ${usageTotalTokenCount}）`
         : result.comment;
 
+    await recordAiUsageFromRequest(request, {
+      feature: 'evening_free_write',
+      model,
+      status: 'success',
+      usage: aiJson.usageMetadata,
+      durationMs: Date.now() - callStarted,
+      inputChars: freeChars,
+      outputChars: text.length,
+    });
     return NextResponse.json({ fields: result.fields, comment, usageTotalTokenCount });
   } catch (e) {
     console.error('ai/evening-free-write route error:', e);
     if (isTimeout(e)) {
+      await recordAiUsageFromRequest(request, {
+        feature: 'evening_free_write',
+        model,
+        status: 'timeout',
+        durationMs: 0,
+      });
       return NextResponse.json(
         { error: 'Aiの整理がタイムアウトしました。再実行してください。' },
         { status: 504 }

@@ -463,6 +463,20 @@ service cloud.firestore {
     match /stripe_webhook_events/{eventId} {
       allow read, write: if false;
     }
+
+    // AI 利用記録・集計・設定（Admin SDK のみ。管理者画面は API 経由）
+    match /ai_usage_events/{eventId} {
+      allow read, write: if false;
+    }
+    match /ai_usage_daily/{dateKey} {
+      allow read, write: if false;
+    }
+    match /ai_usage_user_daily/{docId} {
+      allow read, write: if false;
+    }
+    match /ai_usage_meta/{docId} {
+      allow read, write: if false;
+    }
   }
 }
 

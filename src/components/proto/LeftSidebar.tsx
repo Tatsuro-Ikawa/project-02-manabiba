@@ -54,6 +54,7 @@ export default function LeftSidebar({
   const isStartProgram = pathname.startsWith('/start-program');
   const isCommunication = pathname === '/communication';
   const isAdminAssignments = pathname.startsWith('/admin/assignments');
+  const isAdminAiUsage = pathname.startsWith('/admin/ai-usage');
 
   const handleNav = () => onClose?.();
 
@@ -135,6 +136,17 @@ export default function LeftSidebar({
         >
           <span className="material-symbols-outlined" aria-hidden>group</span>
           <span>コーチ割当</span>
+        </Link>
+      ) : null}
+      {showAdminAssignments ? (
+        <Link
+          href="/admin/ai-usage"
+          className={`sidebar-btn ${isAdminAiUsage ? 'active' : ''}`}
+          aria-label="AI利用状況"
+          onClick={handleNav}
+        >
+          <span className="material-symbols-outlined" aria-hidden>monitoring</span>
+          <span>AI利用</span>
         </Link>
       ) : null}
       {loggedIn ? (

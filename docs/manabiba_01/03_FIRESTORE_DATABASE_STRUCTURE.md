@@ -76,8 +76,14 @@
 ├── affirmation_profiles/              # システム定義アファメーションプロファイル（管理者が編集）
 │   └── {profileId}                    # 穴埋めテンプレート（Markdown [[slotId:n]] 等）。read: 認証ユーザ想定、write: admin
 │
-└── site_content/                      # サイト共通コンテンツ（ゲスト／フリー向けホーム。管理者が編集）
-    └── home                           # ホーム画面用 1 ドキュメント（お気に入り動画・使えるサイト・参考記事・広告等）
+├── site_content/                      # サイト共通コンテンツ（ゲスト／フリー向けホーム。管理者が編集）
+│   └── home                           # ホーム画面用 1 ドキュメント（お気に入り動画・使えるサイト・参考記事・広告等）
+│
+├── ai_usage_events/                   # AI 呼び出し1件（Admin SDK のみ。本文は持たない）
+├── ai_usage_daily/                    # AI 利用の日次合計。docId = YYYY-MM-DD（JST）
+├── ai_usage_user_daily/               # AI 利用の利用者×日。docId = {uid}_{dateKey}
+└── ai_usage_meta/
+    └── settings                       # 保存期間・単価・注意・予算
 ```
 
 - **site_content / home**: ゲスト／フリー向けの共通リスト。読み取りは未認証含む全員可、書き込みは管理者（admin）のみ。**Standard 以上（お試し含む）は個人リスト**（`users/{uid}/home_content/lists`）を使い、共通は表示しない。フィールド例は下記「2.9」を参照。
@@ -670,6 +676,49 @@ Phase A（決済なし）で型・Firestore と揃える。**正本**は `users/
 
 ---
 
+### 2.16 AI 利用記録（管理者のトークン監視）
+
+詳細は [16_ADMIN_AI_USAGE_MONITORING_SPEC.md](./16_ADMIN_AI_USAGE_MONITORING_SPEC.md)。クライアント SDK からは読めない。書き込みは Ai API と管理 API（Admin SDK）。
+
+**`ai_usage_events/{eventId}`**（呼び出し1件。保存期間を過ぎると削除）
+
+| フィールド | 型 | 説明 |
+|------------|-----|------|
+| uid | string | 呼び出した利用者 |
+| feature | string | 機能キー |
+| model | string | Vertex のモデル名 |
+| status | string | `success` / `error` / `blocked` / `timeout` |
+| inputTokens, outputTokens, thoughtTokens, totalTokens | number | `usageMetadata` |
+| estimatedYen | number | 記録時点の単価による概算 |
+| durationMs | number | 所要時間 |
+| inputChars, outputChars | number \| null | 文字数。本文は保存しない |
+| dateKey | string | JST の `YYYY-MM-DD` |
+| createdAt | Timestamp | 記録時刻 |
+
+**`ai_usage_daily/{dateKey}`** と **`ai_usage_user_daily/{uid}_{dateKey}`**
+
+| フィールド | 型 | 説明 |
+|------------|-----|------|
+| dateKey | string | JST |
+| uid | string | 利用者日次のみ |
+| calls, successCalls, failedCalls | number | 回数 |
+| inputTokens, outputTokens, thoughtTokens, totalTokens | number | 合計 |
+| estimatedYen | number | 概算の合計 |
+| byFeature | map | 機能ごとの calls / totalTokens / estimatedYen |
+| updatedAt | Timestamp | 最終加算 |
+
+**`ai_usage_meta/settings`**
+
+| フィールド | 型 | 説明 |
+|------------|-----|------|
+| retentionDays | number | 30 / 90 / 180 / 365。0 は削除しない。未作成時は 90 |
+| usdJpy | number | ドル円。未作成時は 150 |
+| dailyTokenWarn | number \| null | 1日の注意トークン |
+| monthlyBudgetYen | number \| null | 月の予算（円） |
+| modelPrices | map | モデル名 → 入力・出力の USD / 100万トークン |
+
+---
+
 ## 3. ユーザー登録とロールの手動設定（テスト用）
 
 現段階では、**ロールの変更は Firestore コンソールで手動**で行う。管理者が画面からロールを変更する機能は後で実装する想定。
@@ -744,6 +793,7 @@ Phase A（決済なし）で型・Firestore と揃える。**正本**は `users/
 | coach_client_assignments/{assignmentId} | 関係者（コーチ・クライアント・管理者） | 管理者 |
 | communication_board_threads/{threadId} | 割当当事者（コーチ・クライアント） | **API のみ**（ルールでクライアント write 不可） |
 | communication_board_threads/…/messages/{messageId} | 同上 | **API のみ** |
+| ai_usage_events / ai_usage_daily / ai_usage_user_daily / ai_usage_meta | 不可（管理者画面は API） | **API のみ** |
 | users/.../affirmations/.../coach_share_rounds/... | **A-11 未実装**（想定: 本人＋担当コーチ） | **A-11 未実装** |
 | users/.../coach_share_rounds/.../coach_comment_versions/... | **A-11 未実装**（想定: 本人 read、コーチが version 追記） | **A-11 未実装** |
 | affirmation_profiles/{profileId}    | 認証ユーザ（想定）   | 管理者のみ（ルール未デプロイ時は要追加） |

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleAuth } from 'google-auth-library';
 import { guardAiEntitlement } from '@/lib/server/aiEntitlementGate';
+import { recordAiUsageFromRequest } from '@/lib/server/aiUsageStore';
 import {
   countWeeklyImprovementInputChars,
   extractWeeklyImprovementSectionBody,
@@ -209,6 +210,7 @@ export async function POST(request: NextRequest) {
       httpError?: string;
       usageTotalTokenCount?: number;
     }> => {
+      const callStarted = Date.now();
       const aiRes = await fetch(endpoint, {
         method: 'POST',
         headers: {
@@ -232,11 +234,23 @@ export async function POST(request: NextRequest) {
         candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
         promptFeedback?: { blockReason?: string };
         error?: { message?: string; code?: number; status?: string };
-        usageMetadata?: { totalTokenCount?: number };
+        usageMetadata?: {
+          totalTokenCount?: number;
+          promptTokenCount?: number;
+          candidatesTokenCount?: number;
+          thoughtsTokenCount?: number;
+        };
       };
       try {
         aiJson = rawBody ? (JSON.parse(rawBody) as typeof aiJson) : {};
       } catch {
+        await recordAiUsageFromRequest(request, {
+          feature: 'weekly_improvement',
+          model,
+          status: 'error',
+          durationMs: Date.now() - callStarted,
+          inputChars: promptText.length,
+        });
         return {
           suggestion: '',
           charCount: 0,
@@ -257,6 +271,14 @@ export async function POST(request: NextRequest) {
           vertexErrMsg ||
           (rawBody.length > 280 ? `${rawBody.slice(0, 280)}…` : rawBody) ||
           'Vertex AI API の呼び出しに失敗しました。';
+        await recordAiUsageFromRequest(request, {
+          feature: 'weekly_improvement',
+          model,
+          status: 'error',
+          usage: aiJson.usageMetadata,
+          durationMs: Date.now() - callStarted,
+          inputChars: promptText.length,
+        });
         return { suggestion: '', charCount: 0, httpError: `Vertex AI エラー（${aiRes.status}）: ${detail}` };
       }
 
@@ -268,6 +290,15 @@ export async function POST(request: NextRequest) {
           .join('')
           .trim() || '';
       const trimmed = trimToSentenceBoundary(suggestion, MAX_SUGGESTION_CHARS);
+      await recordAiUsageFromRequest(request, {
+        feature: 'weekly_improvement',
+        model,
+        status: blockReason ? 'blocked' : trimmed ? 'success' : 'error',
+        usage: aiJson.usageMetadata,
+        durationMs: Date.now() - callStarted,
+        inputChars: promptText.length,
+        outputChars: trimmed.length,
+      });
       return {
         suggestion: trimmed,
         charCount: countChars(trimmed),
@@ -337,6 +368,12 @@ export async function POST(request: NextRequest) {
   } catch (e) {
     console.error('ai/weekly-improvement route error:', e);
     if (isFetchAbortOrTimeout(e)) {
+      await recordAiUsageFromRequest(request, {
+        feature: 'weekly_improvement',
+        model,
+        status: 'timeout',
+        durationMs: 0,
+      });
       return NextResponse.json(
         { error: 'Ai改善提案の生成がタイムアウトしました。再実行してください。' },
         { status: 504 }

@@ -68,7 +68,9 @@
 
 9. **Vertex AI（トライアル気づきノート：朝・晩コメント／週レポート・週改善提案）開発者向け** — [04_VERTEX_AI_TRIAL_IMPROVEMENT.md](./04_VERTEX_AI_TRIAL_IMPROVEMENT.md)（GCP 設定・環境変数・REST 仕様・プロンプト全文 §11・トラブルシュート）
 
-9b. **[晩「今日のこと（自由に書く）」と Ai 整理（試作）](./15_EVENING_FREE_WRITE_AI_SPEC.md)**（自由記述 500 字以上 → 1回の Ai で記入欄の下書き（外面・内面・気づき・学び・明日）＋コメント。表示は設定で切替・既定あり。原文は暗号化保存）
+9b. **[晩「今日のこと（自由に書く）」と Ai 整理（試作）](./15_EVENING_FREE_WRITE_AI_SPEC.md)**（自由記述 200 字以上 → 1回の Ai で記入欄の下書き（外面・内面・気づき・学び・明日）＋コメント。表示は設定で切替・既定あり。原文は暗号化保存）
+
+9c. **[管理者向け AI 利用状況](./16_ADMIN_AI_USAGE_MONITORING_SPEC.md)**（`/admin/ai-usage`。トークンと概算円。個々の記録は既定 90 日、集計は残す。管理者のみ）
 
 9a. **[気づきノート → SNS 投稿（構想）](./04_SNS_SHARE_FROM_KIZUKI_NOTE_PROPOSAL.md)**（AI 下書き・確認画面・Facebook/X・Google フォト。個人 FB 直投稿は不可前提・Phase 案）
 
