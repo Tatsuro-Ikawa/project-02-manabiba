@@ -14,6 +14,7 @@ import {
 } from '@/lib/firestore';
 import { formatDateKeySlashWeekdayJa, getJsWeekdayInTokyo, getTodayDateKeyTokyo } from '@/lib/journalWeek';
 import { useJournalDatePopupSetting } from '@/hooks/useJournalDatePopupSetting';
+import { useJournalEveningApplySetting } from '@/hooks/useJournalEveningApplySetting';
 import { useJournalFreeWriteSetting } from '@/hooks/useJournalFreeWriteSetting';
 import EveningFreeWritePanel from '@/components/trial/EveningFreeWritePanel';
 import { buildJsonAuthHeaders } from '@/lib/clientAuthHeaders';
@@ -162,6 +163,7 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
   const [aiError, setAiError] = useState<string | null>(null);
   const { enabled: datePopupEnabled } = useJournalDatePopupSetting();
   const { enabled: freeWriteEnabled } = useJournalFreeWriteSetting();
+  const { tomorrowMode } = useJournalEveningApplySetting();
   const [textFieldFocused, setTextFieldFocused] = useState(false);
 
   const inputDisabled = saving || !canEdit;
@@ -232,6 +234,7 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
           eveningAiQuestionText: null,
           eveningAiSuggestionText: null,
           eveningAiSuggestionRunCount: null,
+          eveningFreeWriteAiRunCount: null,
           eveningMessageToSelfText: null,
           eveningTomorrowActionSeedText: null,
           eveningTomorrowGoalText: null,
@@ -304,11 +307,12 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
         fromDateKey: data.dateKey,
         goalText: data.eveningTomorrowActionSeedText,
         contentText: data.eveningTomorrowActionContentText,
+        mode: tomorrowMode,
       });
       if (result.skippedEmptySource) {
         setMsg('反映する内容がありません。明日の行動目標か行動内容を入力してください。');
       } else if (!result.appliedGoal && !result.appliedContent) {
-        setMsg('翌日の朝はすでに入力があるため、空欄のみの方針で反映しませんでした。');
+        setMsg('翌日の朝はすでに入力があるため、反映しませんでした。');
       } else {
         const reflectedAt = Date.now();
         await saveTrial4wDailyPlain({
@@ -317,7 +321,13 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
           patch: { sharedWithCoach: !!data.sharedWithCoach, eveningTomorrowReflectedAt: reflectedAt },
         });
         setData((prev) => (prev ? { ...prev, eveningTomorrowReflectedAt: reflectedAt } : prev));
-        setMsg('翌日の朝の行動に反映しました（空欄のみ）。');
+        setMsg(
+          tomorrowMode === 'append'
+            ? '翌日の朝の行動に追加しました。'
+            : tomorrowMode === 'overwrite'
+              ? '翌日の朝の行動に上書きしました。'
+              : '翌日の朝の行動に反映しました（空欄のみ）。'
+        );
       }
       setTimeout(() => setMsg(null), 3500);
     } catch (e) {
@@ -326,7 +336,7 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
     } finally {
       setSaving(false);
     }
-  }, [canEdit, user, data, contentUid]);
+  }, [canEdit, user, data, contentUid, tomorrowMode]);
 
   const gotoDate = useCallback(
     (nextKey: string) => {
@@ -394,11 +404,13 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
         reflectionText: string;
         userQuestion?: string;
         actionReferenceText?: string;
+        afterFreeWriteOrganize?: boolean;
       } = {
         reflectionText: aiReflectionText,
       };
       if (aiUserQuestion) body.userQuestion = aiUserQuestion;
       if (aiActionReferenceText) body.actionReferenceText = aiActionReferenceText;
+      if ((data?.eveningFreeWriteAiRunCount ?? 0) > 0) body.afterFreeWriteOrganize = true;
       const res = await fetch('/api/ai/improvement', {
         method: 'POST',
         headers: { ...authHeaders, 'Content-Type': 'application/json' },
@@ -793,11 +805,7 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
                 inputDisabled={inputDisabled}
                 level={level}
                 actionReferenceText={aiActionReferenceText}
-                aiRunCount={aiRunCount}
-                onComment={(comment) => {
-                  setAiError(null);
-                  setAiSuggestion(comment);
-                }}
+                freeWriteRunCount={Math.max(0, data.eveningFreeWriteAiRunCount ?? 0)}
               />
             ) : null}
             <EveningQuestionField
@@ -919,9 +927,7 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
                     </>
                   ) : (
                     <p className="text-xs text-gray-500">
-                      {freeWriteEnabled
-                        ? '「Aiで整理する」または「Aiコーチへ送信」の結果がここに表示されます。'
-                        : '「Aiコーチへ送信」の結果がここに表示されます。'}
+                      「Aiコーチへ送信」の結果がここに表示されます。
                     </p>
                   )}
                 </div>
@@ -1003,7 +1009,7 @@ export default function TrialMorningEvening({ coachClientUid = null }: { coachCl
                 {data.eveningTomorrowReflectedAt != null ? '反映済み' : '明日の行動に反映'}
               </button>
               <p className="text-xs text-gray-600" style={{ margin: '0.35rem 0 0' }}>
-                翌日の朝の「行動目標」「行動内容」へ同時に写します（すでに入力がある欄は上書きしません）。
+                翌日の朝の「行動目標」「行動内容」へ同時に写します。書き込み方は設定で選べます。
                 明日の欄を直すと、また反映できます。
               </p>
             </div>

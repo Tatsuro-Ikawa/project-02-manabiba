@@ -175,11 +175,11 @@
 - **ブレーキ・反論の記述**: `eveningBrakeWorkedTextEncrypted` / `eveningBrakeRebuttedTextEncrypted` / `eveningBrakeWordsTextEncrypted: string|null`（UI ラベルに準拠。旧単一欄は `eveningRebuttalTextEncrypted` で互換）
 - **今日の気づき・感動・学びと課題**: `eveningInsightTextEncrypted: string|null`
 - **明日への改善点**: `eveningImprovementTextEncrypted: string|null`
-- **Aiコーチからのコメント**（Vertex 生成・任意保存）: `eveningAiSuggestionTextEncrypted: string|null`、**同日の生成回数**: `eveningAiSuggestionRunCount: number|null`（UI は同日 3 回まで等。API 仕様は [04_VERTEX_AI_TRIAL_IMPROVEMENT.md](./04_VERTEX_AI_TRIAL_IMPROVEMENT.md)）
+- **Aiコーチからのコメント**（Vertex 生成・任意保存）: `eveningAiSuggestionTextEncrypted: string|null`、**同日の生成回数**: `eveningAiSuggestionRunCount: number|null`（UI は同日 2 回まで。「Aiで整理する」の `eveningFreeWriteAiRunCount` とは別。API 仕様は [04_VERTEX_AI_TRIAL_IMPROVEMENT.md](./04_VERTEX_AI_TRIAL_IMPROVEMENT.md)）
 - **他に残しておきたいこと**（旧ラベル: 今日の自分へのねぎらいの一言）: `eveningMessageToSelfTextEncrypted: string|null`
 - **今日の振り返りを踏まえた あすの行動内容（目標）**: `eveningTomorrowActionSeedTextEncrypted: string|null`
 - **明日の目標・行動内容・イメージング**: `eveningTomorrowGoalTextEncrypted` / `eveningTomorrowActionContentTextEncrypted` / `eveningTomorrowImagingDone`
-  - 「明日の行動に反映」ボタンで、翌日の朝の行動欄が未入力なら `eveningTomorrowActionSeedText` / `eveningTomorrowActionContentText` を同時にコピー（上書きはしない。保存時の自動コピーはしない）
+  - 「明日の行動に反映」ボタンで、翌日の朝の行動欄へ `eveningTomorrowActionSeedText` / `eveningTomorrowActionContentText` を同時に書く（書き込み方は設定。既定は記入済みなら上書きしない。追加では `（Ai追加）`。保存時の自動コピーはしない）
   - 反映成功時は `eveningTomorrowReflectedAt`（平文・ms）を記録し、ボタンを「反映済み」表示。明日の目標／内容を編集すると解除。既に翌朝へ入力があり写せなかった場合は「反映済み」にしない
 
 ### 週（weekly）
@@ -440,9 +440,9 @@ UI 見出しは **疑問形・丁寧語**で統一（モック準拠）。欄ラ
 | **`userQuestion`** | 項目9。任意 |
 | **`actionReferenceText`** | 朝の行動目標・行動内容と晩の満足度（参照専用・50文字下限対象外）。`buildEveningActionReferenceText` |
 | **実行条件** | `reflectionText` の合計 **50 文字以上**（項目3〜8。項目9・行動参照は実行条件に含めない） |
-| **1日上限** | **3 回**（`eveningAiSuggestionRunCount`／JST 同日）。UI に回数表示は **出さない**。超過時のみエラー |
+| **1日上限** | **2 回**（`eveningAiSuggestionRunCount`／JST 同日）。「Aiで整理する」は別枠で 2 回（`eveningFreeWriteAiRunCount`）。UI に回数表示は **出さない**。超過時のみエラー |
 | **プロンプト** | 確定版: [04_VERTEX_AI_TRIAL_IMPROVEMENT.md](./04_VERTEX_AI_TRIAL_IMPROVEMENT.md) **§11.0**（`buildImprovementApiPrompt`） |
-| **出力形式・文字数** | **400〜500 文字**（Unicode）。見出し＋改行＋本文。**g あり**は質問への回答 1 ブロックのみ（a〜f・行動参照は文脈）。**g なし**は学び応答・前半＋後半。サーバ上限 `MAX_SUGGESTION_CHARS = 500` |
+| **出力形式・文字数** | 質問形式のみは **400〜500 文字**（Unicode）。その日に「Aiで整理する」を使った場合は **1200〜1500 文字**（上限 1500）。見出し＋改行＋本文。**g あり**は質問への回答 1 ブロックのみ（a〜f・行動参照は文脈）。**g なし**は学び応答・前半＋後半 |
 
 ### 週次・月次・ホーム連携
 
@@ -464,11 +464,13 @@ UI 見出しは **疑問形・丁寧語**で統一（モック準拠）。欄ラ
 
 **実装状況（2026-07-03）**: 朝・晩 UI（§4.z）、`journalDetailLevel.ts`（晩）、AI API・入力連結、週次 Aiレポート入力・朝記号（イメージング除外）は反映済み。
 
-**追記（2026-12-21）**: ◇気づきの先頭に「今日のこと（自由に書く）」と Ai 整理を追加（設定で切替・既定は表示）。仕様は [15_EVENING_FREE_WRITE_AI_SPEC.md](./15_EVENING_FREE_WRITE_AI_SPEC.md)。質問欄・Aiコーチへ送信は従来どおり（1日の Ai 上限 3 回は共用）。
+**追記（2026-12-21）**: ◇気づきの先頭に「今日のこと（自由に書く）」と Ai 整理を追加（設定で切替・既定は表示）。仕様は [15_EVENING_FREE_WRITE_AI_SPEC.md](./15_EVENING_FREE_WRITE_AI_SPEC.md)。
+
+**追記（2026-12-27）**: 「Aiで整理する」は記入欄だけを書き、コメントは出さない。コメントは「Aiコーチへ送信」。回数は整理 2 回・コメント 2 回。反映の確認と書き込み方、明日の行動の書き込み方は設定。今日の振り返りを表示するときは詳細表示も選ぶ。
 
 **追記（2026-11-23）**:
 - 晩 1.a は `eveningExecution` が `none` のときも表示（ラベル「あまりできなかった振り返りは？」）。保存欄は従来どおり `eveningSpecificActionsText`。
-- 「明日／来週／来月の行動に反映」成功後は「反映済み」表示（`eveningTomorrowReflectedAt` / `nextWeekReflectedAt` / `nextMonthReflectedAt`）。元の欄を編集すると解除。空欄のみコピーの方針は変更なし。
+- 「明日／来週／来月の行動に反映」成功後は「反映済み」表示（`eveningTomorrowReflectedAt` / `nextWeekReflectedAt` / `nextMonthReflectedAt`）。元の欄を編集すると解除。明日の行動の書き込み方は 2026-12-27 以降、設定の3方式（既定は記入済みなら上書きしない）。
 
 ### FAQ: `morningAffirmationDeclaration` を `null` にすると週表示が △ にならないか
 

@@ -128,9 +128,10 @@
 | eveningImprovementTextEncrypted | string \| null | 「今日の学びをどう明日に活かしますか？」（§4.z 項目8。◇気づき内） |
 | eveningAiQuestionTextEncrypted | string \| null | **新規**。「Aiコーチに聞きたい事はありますか？」（§4.z 項目9。API の `userQuestion` 候補） |
 | eveningAiSuggestionTextEncrypted | string \| null | Vertex 生成の「Aiコーチからのコメント」（§4.z 項目10。ユーザーが保存したテキストのみ永続化） |
-| eveningAiSuggestionRunCount | number \| null | 上記コメントの生成実行回数（同日 UI 上限 **3 回**・平文数値） |
+| eveningAiSuggestionRunCount | number \| null | 上記コメントの生成実行回数（同日 UI 上限 **2 回**・平文数値。「Aiで整理する」とは別） |
+| eveningFreeWriteAiRunCount | number \| null | 「Aiで整理する」の実行回数（同日 UI 上限 **2 回**・平文数値） |
 | eveningMessageToSelfTextEncrypted | string \| null | 「他に残しておきたいこと」（§4.z 項目11。**詳細のみ**） |
-| eveningTomorrowActionSeedTextEncrypted | string \| null | 「明日の行動目標」（§4.z 項目12）。「明日の行動に反映」で翌日朝へ（未入力時のみ・内容も同時） |
+| eveningTomorrowActionSeedTextEncrypted | string \| null | 「明日の行動目標」（§4.z 項目12）。「明日の行動に反映」で翌日朝へ（書き込み方は設定。既定は記入済みなら上書きしない。内容も同時） |
 | eveningTomorrowGoalTextEncrypted | string \| null | **UI 非表示**（§4.z）。画面の目標は `eveningTomorrowActionSeedText` を正とする |
 | eveningTomorrowActionContentTextEncrypted | string \| null | 「明日の行動内容」（§4.z 項目13。**詳細のみ**） |
 | eveningTomorrowImagingDone | bool \| null | 「明日の行動のイメージング（実施）」（§4.z 項目14。**詳細のみ**） |

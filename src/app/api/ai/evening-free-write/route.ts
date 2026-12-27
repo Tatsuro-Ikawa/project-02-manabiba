@@ -187,7 +187,7 @@ export async function POST(request: NextRequest) {
         .join('')
         .trim() || '';
     const result = parseFreeWriteAiResponse(text);
-    if (!result || (!result.comment && Object.values(result.fields).every((v) => !v))) {
+    if (!result || Object.values(result.fields).every((v) => !v)) {
       console.error(
         'ai/evening-free-write: unparsable response',
         aiJson.candidates?.[0]?.finishReason,
@@ -212,10 +212,6 @@ export async function POST(request: NextRequest) {
       typeof aiJson.usageMetadata?.totalTokenCount === 'number'
         ? aiJson.usageMetadata.totalTokenCount
         : undefined;
-    const comment =
-      result.comment && usageTotalTokenCount
-        ? `${result.comment}\n（使用トークン合計: ${usageTotalTokenCount}）`
-        : result.comment;
 
     await recordAiUsageFromRequest(request, {
       feature: 'evening_free_write',
@@ -226,7 +222,7 @@ export async function POST(request: NextRequest) {
       inputChars: freeChars,
       outputChars: text.length,
     });
-    return NextResponse.json({ fields: result.fields, comment, usageTotalTokenCount });
+    return NextResponse.json({ fields: result.fields, usageTotalTokenCount });
   } catch (e) {
     console.error('ai/evening-free-write route error:', e);
     if (isTimeout(e)) {

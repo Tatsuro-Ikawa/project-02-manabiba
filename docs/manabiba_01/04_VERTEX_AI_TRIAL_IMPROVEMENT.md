@@ -16,13 +16,13 @@
 
 - **画面・クライアント**: `src/components/trial/TrialMorningEvening.tsx`  
   - 入力は `buildEveningReflectionText`（`src/lib/eveningAiImprovementInput.ts`）で晩の項目3〜8（a〜f）を UI 見出し付きで連結し、`reflectionText` に載せる。項目9は `userQuestion`（任意）。朝の行動目標・行動内容と晩の満足度は `buildEveningActionReferenceText` → `actionReferenceText`（参照専用・任意）。  
-  - **`reflectionText` 50 文字以上**のときのみ実行可（項目 g・行動参照は含めない）。  - **同一日あたり 3 回**まで実行（`eveningAiSuggestionRunCount`）。UI に回数表示は出さない。  
+  - **`reflectionText` 50 文字以上**のときのみ実行可（項目 g・行動参照は含めない）。  - **同一日あたり 2 回**まで実行（`eveningAiSuggestionRunCount`）。「Aiで整理する」は別枠で 2 回。UI に回数表示は出さない。  
   - 生成結果は任意で **「Aiコーチからのコメントを保存」** により `eveningAiSuggestionText` に永続化。  
   - `POST /api/ai/improvement` を `fetch` で呼び出す（相対パス）。
 - **API ルート**: `src/app/api/ai/improvement/route.ts`  
   - `runtime = 'nodejs'`  
   - **Vertex AI REST** の `generateContent` を `google-auth-library` のアクセストークンで呼び出す。  
-  - 本文は **400〜500 文字**を目安。サーバ側上限 **`MAX_SUGGESTION_CHARS = 500`**。350 文字未満のときは **最大 1 回**拡張プロンプトで再呼び出し。  
+  - 本文は質問形式のみ **400〜500 文字**を目安。サーバ側上限 **500**。350 文字未満のときは **最大 1 回**拡張プロンプトで再呼び出し。その日に「Aiで整理する」を使った場合は **1200〜1500 文字**、上限 **1500**。1200 文字未満のときは最大 1 回拡張する。  
   - 応答末尾に **`（使用トークン合計: N）`** をサーバー側で付与。  
   - `generationConfig.maxOutputTokens` は **4000**。
 
@@ -250,7 +250,7 @@ LAN（例: `http://192.168.11.10:3000`）からブラウザで開いていても
 - **週次の実行回数**は `journal_weekly` に**機能別**に保持し、**JST の同一日（`YYYY-MM-DD`）における成功回数のみ**加算する（失敗・422・502 はカウントしない）。
   - **Aiレポート作成**: `weeklyAiReportRunCount` / `weeklyAiReportRunDateKey`
   - **Ai改善提案**: `weeklyAiImprovementRunCount` / `weeklyAiImprovementRunDateKey`
-- **上限**: いずれも **1 日あたり 3 回まで**（`TrialWeekly.tsx` の `WEEKLY_AI_DAILY_LIMIT`。朝・晩の 3 回とは独立）。
+- **上限**: いずれも **1 日あたり 3 回まで**（`TrialWeekly.tsx` の `WEEKLY_AI_DAILY_LIMIT`。晩の整理 2 回・コメント 2 回とは独立）。
 - **Aiレポートの反映モード**（週・月で共通）: `users/{uid}.weeklyAiReportWriteMode` を参照（`append`／`overwrite`／`skip_if_nonempty`＝既存入力がある欄は変更しない）。未設定時は UI では `append` 相当。設定 UI: `/settings`（旧 `/trial_4w/settings` はリダイレクト）。
 - スキーマ・入力対照の正本: [03_FIRESTORE_DATABASE_STRUCTURE.md](./03_FIRESTORE_DATABASE_STRUCTURE.md) §2.x-2（週次）および §2.x-2-0 / §2.x-2-1。
 
@@ -292,7 +292,7 @@ LAN（例: `http://192.168.11.10:3000`）からブラウザで開いていても
 - **月次の実行回数**は `journal_monthly` に**機能別**に保持し、**JST 同一日の成功回数のみ**加算（失敗・422・502 は含めない）。
   - **Aiレポート**: `monthlyAiReportRunCount` / `monthlyAiReportRunDateKey`
   - **Ai改善提案**: `monthlyAiImprovementRunCount` / `monthlyAiImprovementRunDateKey`
-- **上限**: **1 日あたり 3 回まで**（`TrialMonthly.tsx` の `MONTHLY_AI_DAILY_LIMIT`。週・朝晩のカウンタとは独立）。
+- **上限**: **1 日あたり 3 回まで**（`TrialMonthly.tsx` の `MONTHLY_AI_DAILY_LIMIT`。週・晩のカウンタとは独立）。
 - **Aiレポートの反映モード**: 週次と同じく **`users/{uid}.weeklyAiReportWriteMode`**（キー名は週次のまま。月次 UI からも参照）。
 - スキーマの正本: [03_FIRESTORE_DATABASE_STRUCTURE.md](./03_FIRESTORE_DATABASE_STRUCTURE.md) §2.x-3 および §2.x-3-0。
 
@@ -341,7 +341,7 @@ UI・表示レベルの正本: [04_TRIAL_28_IMPLEMENTATION_DECISIONS.md](./04_TR
 ### 11.0 確定（§4.z）— 晩 Aiコーチプロンプト・入力・定数
 
 **コード正本**: `src/lib/eveningAiImprovementInput.ts`（`buildEveningReflectionText` / `buildEveningActionReferenceText` / `buildImprovementApiPrompt` / 定数）。  
-**API 正本**: `src/app/api/ai/improvement/route.ts`（`MAX_SUGGESTION_CHARS = 500`、`MIN_REFLECTION_TEXT_CHARS = 50`、`EXPAND_BELOW_CHARS = 350`）。
+**API 正本**: `src/app/api/ai/improvement/route.ts`（質問形式のみ上限 500、整理後上限 1500、`MIN_REFLECTION_TEXT_CHARS = 50`、`EXPAND_BELOW_CHARS = 350`）。
 
 #### 11.0.1 API リクエスト（`POST /api/ai/improvement`）
 
@@ -350,15 +350,16 @@ UI・表示レベルの正本: [04_TRIAL_28_IMPLEMENTATION_DECISIONS.md](./04_TR
 | `reflectionText` | はい | 晩 **項目3〜8** を下表の **AI 連結見出し** で `\n\n` 連結。空欄はブロックごと省略 |
 | `userQuestion` | いいえ | 晩 **項目9**（`eveningAiQuestionText`）。実行条件（50文字）には **含めない** |
 | `actionReferenceText` | いいえ | **行動の参照情報**（朝の行動目標・行動内容、晩の満足度）。`buildEveningActionReferenceText`。空の項目は省略。実行条件（50文字）には **含めない** |
+| `afterFreeWriteOrganize` | いいえ | その日に「Aiで整理する」を使ったとき `true`。コメントを **1200〜1500 文字**（上限 1500）にする |
 
 **出力モード**（`userQuestion` の有無でプロンプトが分岐）:
 
 | 条件 | 出力 |
 |------|------|
-| **g なし** | 【本日の学びへの応答・前半】＋【後半】の **2 ブロック**（合計 400〜500 字） |
-| **g あり** | 【クライアントからの質問への回答】の **1 ブロックのみ**。a〜f および【行動の参照情報】は回答の参照用（学び応答ブロックは出さない） |
+| **g なし** | 【本日の学びへの応答・前半】＋【後半】の **2 ブロック**（質問形式のみは合計 400〜500 字。整理後は 1200〜1500 字） |
+| **g あり** | 【クライアントからの質問への回答】の **1 ブロックのみ**。a〜f および【行動の参照情報】は回答の参照用（学び応答ブロックは出さない）。文字数は g なしと同じ |
 
-**実行条件**: `reflectionText` の Unicode 合計 **50 文字以上**。同一日 **3 回**まで（`eveningAiSuggestionRunCount`）。
+**実行条件**: `reflectionText` の Unicode 合計 **50 文字以上**。同一日 **2 回**まで（`eveningAiSuggestionRunCount`）。「Aiで整理する」は別枠で 2 回。
 
 **後方互換**: 実装時に `actionResultText` の併存期間を設けるかはコード側で判断。
 
@@ -473,7 +474,7 @@ g.Aiコーチに聞きたい事はありますか？
 {userQuestion または「（なし）」}
 ```
 
-**短文時の拡張**（350 文字未満で 1 回）: 上記プロンプト末尾に下書きを追記し、「400〜500文字、見出し+文章の形で拡張」を指示。
+**短文時の拡張**（質問形式のみは 350 文字未満、整理後は 1200 文字未満で 1 回）: 上記プロンプト末尾に下書きを追記し、そのときの目安文字数で拡張を指示。
 
 #### 11.0.5 旧プロンプトとの差分（参考）
 

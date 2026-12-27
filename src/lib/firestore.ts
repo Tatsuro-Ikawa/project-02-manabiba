@@ -32,6 +32,11 @@ import {
   parseCoachDailySummaryByDate,
   type JournalCoachDailySummaryEntry,
 } from '@/lib/journalCoachDailySummary';
+import {
+  JOURNAL_APPLY_MODE_DEFAULT,
+  mergeJournalApplyText,
+  type JournalApplyMode,
+} from '@/lib/journalEveningApply';
 import { decrypt, encrypt } from '@/utils/encryption';
 import { User } from 'firebase/auth';
 import { consentNextImpliesKizuki, consentNextImpliesStart7d, normalizePrimaryCourse } from '@/lib/enrollmentCourse';
@@ -610,6 +615,8 @@ export type Trial4wDailyPlain = {
   eveningAiQuestionText: string | null;
   eveningAiSuggestionText: string | null;
   eveningAiSuggestionRunCount: number | null;
+  /** 同日の「Aiで整理する」実行回数。コメント回数とは別 */
+  eveningFreeWriteAiRunCount: number | null;
   eveningMessageToSelfText: string | null;
   eveningTomorrowActionSeedText: string | null;
   eveningTomorrowGoalText: string | null;
@@ -651,6 +658,7 @@ export type Trial4wDailyEncrypted = {
   eveningAiQuestionTextEncrypted: string | null;
   eveningAiSuggestionTextEncrypted: string | null;
   eveningAiSuggestionRunCount: number | null;
+  eveningFreeWriteAiRunCount: number | null;
   eveningMessageToSelfTextEncrypted: string | null;
   eveningTomorrowActionSeedTextEncrypted: string | null;
   eveningTomorrowGoalTextEncrypted: string | null;
@@ -726,6 +734,7 @@ function emptyTrial4wDailyPlain(dk: string, sharedWithCoachDefault = false): Tri
     eveningAiQuestionText: null,
     eveningAiSuggestionText: null,
     eveningAiSuggestionRunCount: null,
+    eveningFreeWriteAiRunCount: null,
     eveningMessageToSelfText: null,
     eveningTomorrowActionSeedText: null,
     eveningTomorrowGoalText: null,
@@ -814,6 +823,10 @@ export async function getTrial4wDailyPlain(
     eveningAiSuggestionRunCount:
       typeof data.eveningAiSuggestionRunCount === 'number'
         ? Math.max(0, Math.floor(data.eveningAiSuggestionRunCount))
+        : null,
+    eveningFreeWriteAiRunCount:
+      typeof data.eveningFreeWriteAiRunCount === 'number'
+        ? Math.max(0, Math.floor(data.eveningFreeWriteAiRunCount))
         : null,
     eveningMessageToSelfText: await decryptOrNull(data.eveningMessageToSelfTextEncrypted),
     eveningTomorrowActionSeedText: await decryptOrNull(data.eveningTomorrowActionSeedTextEncrypted),
@@ -918,6 +931,10 @@ export async function listJournalDailyPlainInRange(params: {
         typeof raw.eveningAiSuggestionRunCount === 'number'
           ? Math.max(0, Math.floor(raw.eveningAiSuggestionRunCount))
           : null,
+      eveningFreeWriteAiRunCount:
+        typeof raw.eveningFreeWriteAiRunCount === 'number'
+          ? Math.max(0, Math.floor(raw.eveningFreeWriteAiRunCount))
+          : null,
       eveningMessageToSelfText: await decryptOrNull(raw.eveningMessageToSelfTextEncrypted),
       eveningTomorrowActionSeedText: await decryptOrNull(raw.eveningTomorrowActionSeedTextEncrypted),
       eveningTomorrowGoalText,
@@ -978,6 +995,11 @@ export async function saveTrial4wDailyPlain(params: {
   if ('eveningAiSuggestionRunCount' in params.patch) {
     const n = params.patch.eveningAiSuggestionRunCount;
     payload.eveningAiSuggestionRunCount =
+      typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : null;
+  }
+  if ('eveningFreeWriteAiRunCount' in params.patch) {
+    const n = params.patch.eveningFreeWriteAiRunCount;
+    payload.eveningFreeWriteAiRunCount =
       typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : null;
   }
   if ('eveningTomorrowImagingDone' in params.patch) {
@@ -1090,16 +1112,27 @@ export type ReflectCarryResult = {
   skippedEmptySource: boolean;
 };
 
+async function decryptDailyText(enc: unknown, uid: string): Promise<string | null> {
+  if (typeof enc !== 'string' || !enc) return null;
+  try {
+    return normalizeText(await decrypt(enc, uid));
+  } catch {
+    return null;
+  }
+}
+
 /**
- * 晩の「明日の行動」→ 翌日朝の「今日の行動」（空欄のみ。上書きしない）。
- * ボタン操作専用。保存時の自動コピーは行わない。
+ * 晩の「明日の行動」→ 翌日朝の「今日の行動」。
+ * 書き込み方は設定（上書き／追加／記入済みなら上書きしない）。ボタン操作専用。
  */
 export async function reflectTomorrowActionToNextMorning(params: {
   uid: string;
   fromDateKey: string;
   goalText: string | null | undefined;
   contentText: string | null | undefined;
+  mode?: JournalApplyMode;
 }): Promise<ReflectCarryResult> {
+  const mode = params.mode ?? JOURNAL_APPLY_MODE_DEFAULT;
   const seedGoal = normalizeText(params.goalText);
   const seedContent = normalizeText(params.contentText);
   if (!seedGoal && !seedContent) {
@@ -1115,24 +1148,26 @@ export async function reflectTomorrowActionToNextMorning(params: {
   await runTransaction(db, async (tx: Transaction) => {
     const nextSnap = await tx.get(nextRef);
     const nextData = nextSnap.exists() ? (nextSnap.data() as Trial4wDailyEncrypted) : null;
-    const already =
-      typeof nextData?.morningTodayActionTextEncrypted === 'string' && !!nextData.morningTodayActionTextEncrypted;
-    const alreadyGoal =
-      typeof nextData?.morningActionGoalTextEncrypted === 'string' && !!nextData.morningActionGoalTextEncrypted;
-    const alreadyContent =
-      typeof nextData?.morningActionContentTextEncrypted === 'string' && !!nextData.morningActionContentTextEncrypted;
+    const currentToday = await decryptDailyText(nextData?.morningTodayActionTextEncrypted, params.uid);
+    const currentGoal = await decryptDailyText(nextData?.morningActionGoalTextEncrypted, params.uid);
+    const currentContent = await decryptDailyText(nextData?.morningActionContentTextEncrypted, params.uid);
 
-    const morningTodayActionTextEncrypted =
-      already || !seedGoal ? nextData?.morningTodayActionTextEncrypted ?? null : await encrypt(seedGoal, params.uid);
-    const morningActionGoalTextEncrypted =
-      alreadyGoal || !seedGoal ? nextData?.morningActionGoalTextEncrypted ?? null : await encrypt(seedGoal, params.uid);
-    const morningActionContentTextEncrypted =
-      alreadyContent || !seedContent
-        ? nextData?.morningActionContentTextEncrypted ?? null
-        : await encrypt(seedContent, params.uid);
+    const nextToday = mergeJournalApplyText(currentToday, seedGoal, mode);
+    const nextGoal = mergeJournalApplyText(currentGoal, seedGoal, mode);
+    const nextContent = mergeJournalApplyText(currentContent, seedContent, mode);
 
-    appliedGoal = !!(seedGoal && (!already || !alreadyGoal));
-    appliedContent = !!(seedContent && !alreadyContent);
+    const morningTodayActionTextEncrypted = nextToday
+      ? await encrypt(nextToday, params.uid)
+      : nextData?.morningTodayActionTextEncrypted ?? null;
+    const morningActionGoalTextEncrypted = nextGoal
+      ? await encrypt(nextGoal, params.uid)
+      : nextData?.morningActionGoalTextEncrypted ?? null;
+    const morningActionContentTextEncrypted = nextContent
+      ? await encrypt(nextContent, params.uid)
+      : nextData?.morningActionContentTextEncrypted ?? null;
+
+    appliedGoal = nextToday != null || nextGoal != null;
+    appliedContent = nextContent != null;
 
     if (!nextSnap.exists()) {
       tx.set(nextRef, {
@@ -1148,15 +1183,9 @@ export async function reflectTomorrowActionToNextMorning(params: {
     }
 
     const nextPatch: Record<string, unknown> = { updatedAt: now as FieldValue };
-    if (!already && morningTodayActionTextEncrypted) {
-      nextPatch.morningTodayActionTextEncrypted = morningTodayActionTextEncrypted;
-    }
-    if (!alreadyGoal && morningActionGoalTextEncrypted) {
-      nextPatch.morningActionGoalTextEncrypted = morningActionGoalTextEncrypted;
-    }
-    if (!alreadyContent && morningActionContentTextEncrypted) {
-      nextPatch.morningActionContentTextEncrypted = morningActionContentTextEncrypted;
-    }
+    if (nextToday) nextPatch.morningTodayActionTextEncrypted = morningTodayActionTextEncrypted;
+    if (nextGoal) nextPatch.morningActionGoalTextEncrypted = morningActionGoalTextEncrypted;
+    if (nextContent) nextPatch.morningActionContentTextEncrypted = morningActionContentTextEncrypted;
     if (Object.keys(nextPatch).length > 1) {
       tx.update(nextRef, nextPatch as any);
     }

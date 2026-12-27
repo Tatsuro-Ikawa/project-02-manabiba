@@ -5,6 +5,8 @@ import {
   applyClientDisplayNameToAiSuggestion,
   buildImprovementApiPrompt,
   buildImprovementExpandInstruction,
+  IMPROVEMENT_COMMENT_LENGTH_AFTER_ORGANIZE,
+  IMPROVEMENT_COMMENT_LENGTH_DEFAULT,
   MIN_REFLECTION_TEXT_CHARS,
 } from '@/lib/eveningAiImprovementInput';
 import { getAdminUserProfile } from '@/lib/server/adminUserProfile';
@@ -18,15 +20,16 @@ type ImprovementRequestBody = {
   actionReferenceText?: unknown;
   /** @deprecated §4.z 改訂前。reflectionText 未指定時のみフォールバック */
   actionResultText?: unknown;
+  /** 当日「Aiで整理する」を使ったとき true。コメント上限を 1500 にする */
+  afterFreeWriteOrganize?: unknown;
 };
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
-/** 本文（トークン注記の前）の最大文字数（Unicode コードポイント単位） */
-const MAX_SUGGESTION_CHARS = 500;
 /** 本文の最小文字数（短すぎる応答の抑止） */
 const MIN_SUGGESTION_CHARS = 100;
-/** この文字数未満のとき拡張プロンプトで再生成（1回） */
+/** 質問形式のみのとき、この文字数未満なら拡張プロンプトで再生成（1回） */
 const EXPAND_BELOW_CHARS = 350;
 /** プロンプト検証ログを出すか（true/1/on で有効） */
 const ENABLE_AI_PROMPT_LOG = false;
@@ -150,6 +153,13 @@ export async function POST(request: NextRequest) {
   const actionReferenceText =
     typeof body.actionReferenceText === 'string' ? body.actionReferenceText.trim() : '';
   const actionReferenceOrNull = actionReferenceText || null;
+  const afterFreeWriteOrganize = body.afterFreeWriteOrganize === true;
+  const commentLength = afterFreeWriteOrganize
+    ? IMPROVEMENT_COMMENT_LENGTH_AFTER_ORGANIZE
+    : IMPROVEMENT_COMMENT_LENGTH_DEFAULT;
+  const expandBelowChars = afterFreeWriteOrganize ? commentLength.min : EXPAND_BELOW_CHARS;
+  const maxOutputTokens = afterFreeWriteOrganize ? 12000 : 4000;
+  const generateTimeoutMs = afterFreeWriteOrganize ? 55000 : 40000;
 
   if (!reflectionText) {
     return NextResponse.json(
@@ -193,7 +203,8 @@ export async function POST(request: NextRequest) {
     reflectionText,
     userQuestionOrNull,
     actionReferenceOrNull,
-    clientDisplayName
+    clientDisplayName,
+    commentLength
   );
 
   if (ENABLE_AI_PROMPT_LOG) {
@@ -236,13 +247,13 @@ export async function POST(request: NextRequest) {
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: promptText }] }],
           generationConfig: {
-            // 日本語 500 文字前後の本文 + 内部推論に余裕（モデル・内容により変動）
-            maxOutputTokens: 4000,
+            // 質問形式は 500 文字前後。整理後は 1500 文字まで。内部推論に余裕を見る
+            maxOutputTokens,
             temperature: 0.4,
             topP: 0.9,
           },
         }),
-        signal: AbortSignal.timeout(40000),
+        signal: AbortSignal.timeout(generateTimeoutMs),
         cache: 'no-store',
       });
 
@@ -313,7 +324,7 @@ export async function POST(request: NextRequest) {
           ?.map((part) => (typeof part.text === 'string' ? part.text : ''))
           .join('')
           .trim() || '';
-      const trimmed = trimToSentenceBoundary(suggestion, MAX_SUGGESTION_CHARS);
+      const trimmed = trimToSentenceBoundary(suggestion, commentLength.max);
       await recordAiUsageFromRequest(request, {
         feature: 'evening_comment',
         model,
@@ -355,7 +366,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 短すぎる応答は、同内容を保持したまま拡張生成を1回だけ試みる
-    if (generated.charCount < EXPAND_BELOW_CHARS) {
+    if (generated.charCount < expandBelowChars) {
       const expandPrompt = [
         prompt,
         '',
@@ -363,7 +374,7 @@ export async function POST(request: NextRequest) {
         '前回の下書き（短すぎたため拡張してください）:',
         generated.suggestion,
         '',
-        buildImprovementExpandInstruction(hasUserQuestion, clientDisplayName),
+        buildImprovementExpandInstruction(hasUserQuestion, clientDisplayName, commentLength),
       ].join('\n');
       const expanded = await generateSuggestion(expandPrompt);
       if (typeof expanded.usageTotalTokenCount === 'number') {

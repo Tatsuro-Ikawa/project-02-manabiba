@@ -8,6 +8,7 @@ import LeftSidebar from '@/components/proto/LeftSidebar';
 import { useJournalDetailLevel } from '@/context/JournalDetailLevelContext';
 import { useAuth } from '@/hooks/useAuth';
 import { useJournalDatePopupSetting } from '@/hooks/useJournalDatePopupSetting';
+import { useJournalEveningApplySetting } from '@/hooks/useJournalEveningApplySetting';
 import { useJournalFreeWriteSetting } from '@/hooks/useJournalFreeWriteSetting';
 import {
   useJournalTextareaScrollSetting,
@@ -20,6 +21,11 @@ import {
   JOURNAL_DETAIL_LEVEL_LABELS,
   type JournalDetailLevel,
 } from '@/lib/journalDetailLevel';
+import {
+  JOURNAL_APPLY_MODE_OPTIONS,
+  type JournalApplyMode,
+} from '@/lib/journalEveningApply';
+import type { JournalFreeWriteConfirmMode } from '@/hooks/useJournalEveningApplySetting';
 import type { WeeklyAiReportWriteMode } from '@/types/auth';
 import { canAccessKizukiNoteApp } from '@/lib/enrollmentCourse';
 import { shouldRedirectUnauthenticatedToLogin } from '@/lib/intentionalSignOut';
@@ -84,6 +90,21 @@ export default function AppSettingsPage() {
   } = useJournalFreeWriteSetting();
   const [draftJournalFreeWrite, setDraftJournalFreeWrite] = useState(true);
   const {
+    confirmMode: journalFreeWriteConfirm,
+    organizeMode: journalOrganizeMode,
+    tomorrowMode: journalTomorrowMode,
+    setConfirmMode: setJournalFreeWriteConfirm,
+    setOrganizeMode: setJournalOrganizeMode,
+    setTomorrowMode: setJournalTomorrowMode,
+    hydrated: eveningApplyHydrated,
+  } = useJournalEveningApplySetting();
+  const [draftJournalFreeWriteConfirm, setDraftJournalFreeWriteConfirm] =
+    useState<JournalFreeWriteConfirmMode>('direct');
+  const [draftJournalOrganizeMode, setDraftJournalOrganizeMode] =
+    useState<JournalApplyMode>('skip_if_filled');
+  const [draftJournalTomorrowMode, setDraftJournalTomorrowMode] =
+    useState<JournalApplyMode>('skip_if_filled');
+  const {
     mode: journalTextareaScroll,
     setMode: setJournalTextareaScroll,
     hydrated: textareaScrollHydrated,
@@ -118,6 +139,13 @@ export default function AppSettingsPage() {
   useEffect(() => {
     if (freeWriteHydrated) setDraftJournalFreeWrite(journalFreeWrite);
   }, [freeWriteHydrated, journalFreeWrite]);
+
+  useEffect(() => {
+    if (!eveningApplyHydrated) return;
+    setDraftJournalFreeWriteConfirm(journalFreeWriteConfirm);
+    setDraftJournalOrganizeMode(journalOrganizeMode);
+    setDraftJournalTomorrowMode(journalTomorrowMode);
+  }, [eveningApplyHydrated, journalFreeWriteConfirm, journalOrganizeMode, journalTomorrowMode]);
 
   useEffect(() => {
     if (textareaScrollHydrated) setDraftJournalTextareaScroll(journalTextareaScroll);
@@ -169,6 +197,9 @@ export default function AppSettingsPage() {
       if (showKizukiSettings) {
         setJournalDatePopup(draftJournalDatePopup);
         setJournalFreeWrite(draftJournalFreeWrite);
+        setJournalFreeWriteConfirm(draftJournalFreeWriteConfirm);
+        setJournalOrganizeMode(draftJournalOrganizeMode);
+        setJournalTomorrowMode(draftJournalTomorrowMode);
         setJournalTextareaScroll(draftJournalTextareaScroll);
         setDefaultLevel(draft);
         if (user) {
@@ -197,6 +228,9 @@ export default function AppSettingsPage() {
     draftCandidateMax,
     draftJournalDatePopup,
     draftJournalFreeWrite,
+    draftJournalFreeWriteConfirm,
+    draftJournalOrganizeMode,
+    draftJournalTomorrowMode,
     draftJournalTextareaScroll,
     draftReasonMax,
     draftReasonMin,
@@ -207,6 +241,9 @@ export default function AppSettingsPage() {
     setDefaultLevel,
     setJournalDatePopup,
     setJournalFreeWrite,
+    setJournalFreeWriteConfirm,
+    setJournalOrganizeMode,
+    setJournalTomorrowMode,
     setJournalTextareaScroll,
     showAffirmationEditPreview,
     showKizukiSettings,
@@ -362,6 +399,7 @@ export default function AppSettingsPage() {
                     <h3>気づきノート：入力表示のデフォルト</h3>
                     <p className="text-sm text-gray-600 mb-2">
                       気づきノート画面上部のラジオボタンとも同期されます。
+                      「今日の振り返り（自由に書く）」を表示するにすると、詳細表示も同時に選びます。そのあと、簡易や普通へ戻すこともできます。
                     </p>
                     <div className="radio-group" role="radiogroup" aria-labelledby="app-settings-title">
                       {LEVELS.map((k) => (
@@ -447,7 +485,7 @@ export default function AppSettingsPage() {
                     <h3>気づきノート：今日の振り返り（自由に書く）</h3>
                     <p className="text-sm text-gray-600 mb-2">
                       晩の「◇気づき」の先頭に、今日の出来事・感想・学びを自由に書く欄を表示します。書いた内容を Ai
-                      が整理して、記入欄の下書きと Aiコーチからのコメントを作ります。質問に順に答える書き方だけにしたい場合は「表示しない」を選んでください。この端末のブラウザに保存されます。
+                      が整理して、記入欄へ書きます。コメントは「Aiコーチへ送信」で受け取ります。質問に順に答える書き方だけにしたい場合は「表示しない」を選んでください。表示するを選ぶと、入力表示も詳細になります。この端末のブラウザに保存されます。
                     </p>
                     <div className="radio-group" role="radiogroup" aria-label="今日の振り返り（自由に書く）の表示">
                       <label>
@@ -457,7 +495,10 @@ export default function AppSettingsPage() {
                           value="on"
                           checked={draftJournalFreeWrite}
                           disabled={!freeWriteHydrated}
-                          onChange={() => setDraftJournalFreeWrite(true)}
+                          onChange={() => {
+                            setDraftJournalFreeWrite(true);
+                            setDraft('detailed');
+                          }}
                         />{' '}
                         表示する（既定）
                       </label>
@@ -472,6 +513,78 @@ export default function AppSettingsPage() {
                         />{' '}
                         表示しない
                       </label>
+                    </div>
+                  </div>
+
+                  <div className="action-sub-section" data-section="journal-free-write-apply">
+                    <h3>気づきノート：Aiで整理した内容の反映</h3>
+                    <p className="text-sm text-gray-600 mb-2">
+                      「Aiで整理する」のあと、確認してから反映するか、すぐに反映するかを選べます。既定は確認しないです。すでに書いてある欄への書き方も選べます。追加を選ぶと、今の文のあとに（Ai追加）を付けて足します。この端末のブラウザに保存されます。
+                    </p>
+                    <div className="radio-group" role="radiogroup" aria-label="Ai整理の確認">
+                      <label>
+                        <input
+                          type="radio"
+                          name="journal-free-write-confirm"
+                          value="direct"
+                          checked={draftJournalFreeWriteConfirm === 'direct'}
+                          disabled={!eveningApplyHydrated}
+                          onChange={() => setDraftJournalFreeWriteConfirm('direct')}
+                        />{' '}
+                        確認しない（既定）
+                      </label>
+                      <label>
+                        <input
+                          type="radio"
+                          name="journal-free-write-confirm"
+                          value="confirm"
+                          checked={draftJournalFreeWriteConfirm === 'confirm'}
+                          disabled={!eveningApplyHydrated}
+                          onChange={() => setDraftJournalFreeWriteConfirm('confirm')}
+                        />{' '}
+                        確認する
+                      </label>
+                    </div>
+                    <div className="radio-group" role="radiogroup" aria-label="Ai整理の書き込み方" style={{ marginTop: '0.75rem' }}>
+                      {JOURNAL_APPLY_MODE_OPTIONS.map((opt) => (
+                        <label key={opt.id}>
+                          <input
+                            type="radio"
+                            name="journal-organize-mode"
+                            value={opt.id}
+                            checked={draftJournalOrganizeMode === opt.id}
+                            disabled={!eveningApplyHydrated}
+                            onChange={() => setDraftJournalOrganizeMode(opt.id)}
+                          />{' '}
+                          {opt.label}
+                          {opt.id === 'skip_if_filled' ? '（既定）' : ''}
+                          <span className="text-sm text-gray-600"> — {opt.description}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="action-sub-section" data-section="journal-tomorrow-apply">
+                    <h3>気づきノート：明日の行動の反映</h3>
+                    <p className="text-sm text-gray-600 mb-2">
+                      「明日の行動に反映」で、翌日の朝の欄へ書くときの書き方です。行動目標と行動内容は、それぞれ同じ書き方で、欄ごとに判断します。追加を選ぶと、今の文のあとに（Ai追加）を付けて足します。この端末のブラウザに保存されます。
+                    </p>
+                    <div className="radio-group" role="radiogroup" aria-label="明日の行動の反映方法">
+                      {JOURNAL_APPLY_MODE_OPTIONS.map((opt) => (
+                        <label key={opt.id}>
+                          <input
+                            type="radio"
+                            name="journal-tomorrow-mode"
+                            value={opt.id}
+                            checked={draftJournalTomorrowMode === opt.id}
+                            disabled={!eveningApplyHydrated}
+                            onChange={() => setDraftJournalTomorrowMode(opt.id)}
+                          />{' '}
+                          {opt.label}
+                          {opt.id === 'skip_if_filled' ? '（既定）' : ''}
+                          <span className="text-sm text-gray-600"> — {opt.description}</span>
+                        </label>
+                      ))}
                     </div>
                   </div>
 

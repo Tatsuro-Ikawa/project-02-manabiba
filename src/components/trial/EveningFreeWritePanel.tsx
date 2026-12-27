@@ -6,7 +6,7 @@ import { AutosizeTextarea } from '@/components/trial/AutosizeTextarea';
 import type { Trial4wDailyPlain } from '@/lib/firestore';
 import { buildJsonAuthHeaders } from '@/lib/clientAuthHeaders';
 import { messageFromApiErrorPayload } from '@/lib/apiErrorMessage';
-import { AI_SUGGESTION_DAILY_LIMIT } from '@/lib/eveningAiImprovementInput';
+import { FREE_WRITE_AI_DAILY_LIMIT } from '@/lib/eveningAiImprovementInput';
 import {
   countFreeWriteChars,
   FREE_WRITE_FIELDS,
@@ -15,6 +15,8 @@ import {
   type FreeWriteDraft,
   type FreeWriteFieldKey,
 } from '@/lib/eveningFreeWriteAi';
+import { useJournalEveningApplySetting } from '@/hooks/useJournalEveningApplySetting';
+import { mergeJournalApplyText, type JournalApplyMode } from '@/lib/journalEveningApply';
 import {
   journalShowEveningEmotionThought,
   journalShowEveningInsightFollowUp,
@@ -32,9 +34,7 @@ type EveningFreeWritePanelProps = {
   inputDisabled: boolean;
   level: JournalDetailLevel;
   actionReferenceText: string;
-  aiRunCount: number;
-  /** 生成したコーチコメントを「Aiコーチからのコメント」欄へ渡す */
-  onComment: (comment: string) => void;
+  freeWriteRunCount: number;
 };
 
 /** 現在の表示レベルで反映先の欄が見えない場合の注記 */
@@ -44,6 +44,48 @@ function hiddenFieldNote(key: FreeWriteFieldKey, level: JournalDetailLevel): str
   if (key === 'awareness' && !journalShowEveningInsightFollowUp(level)) return '表示レベル「普通」以上で表示される欄です';
   if (key === 'action' && !journalShowEveningSpecificActions(level)) return '表示レベル「詳細」で表示される欄です';
   return null;
+}
+
+function buildApplyPatch(
+  data: Trial4wDailyPlain,
+  drafts: FreeWriteDraft,
+  mode: JournalApplyMode,
+  checked?: Record<FreeWriteFieldKey, boolean>
+): Partial<Trial4wDailyPlain> {
+  const patch: Partial<Trial4wDailyPlain> = {};
+  for (const f of FREE_WRITE_FIELDS) {
+    if (checked && !checked[f.key]) continue;
+    // 確認あり＋記入済みなら上書きしない：チェックした欄は本人が上書きを選んだものとして書く
+    const fieldMode = checked && mode === 'skip_if_filled' ? 'overwrite' : mode;
+    const merged = mergeJournalApplyText(data[f.target], drafts[f.key], fieldMode);
+    if (merged != null) (patch as Record<string, string>)[f.target] = merged;
+  }
+  return patch;
+}
+
+function defaultChecked(
+  data: Trial4wDailyPlain,
+  drafts: FreeWriteDraft,
+  mode: JournalApplyMode
+): Record<FreeWriteFieldKey, boolean> {
+  const next = {} as Record<FreeWriteFieldKey, boolean>;
+  for (const f of FREE_WRITE_FIELDS) {
+    const draft = drafts[f.key]?.trim();
+    const existing = (data[f.target] ?? '').trim();
+    if (!draft) {
+      next[f.key] = false;
+      continue;
+    }
+    next[f.key] = mode === 'skip_if_filled' ? !existing : true;
+  }
+  return next;
+}
+
+function applyFlag(existing: string, mode: JournalApplyMode): string | null {
+  if (!existing) return null;
+  if (mode === 'append') return '入力あり（追加）';
+  if (mode === 'overwrite') return '入力あり（上書き）';
+  return '入力あり（そのまま）';
 }
 
 /** 晩：今日のこと（自由に書く）→ Ai 整理 → 記入欄へ反映 */
@@ -56,9 +98,9 @@ export default function EveningFreeWritePanel({
   inputDisabled,
   level,
   actionReferenceText,
-  aiRunCount,
-  onComment,
+  freeWriteRunCount,
 }: EveningFreeWritePanelProps) {
+  const { confirmMode, organizeMode } = useJournalEveningApplySetting();
   const [drafts, setDrafts] = useState<FreeWriteDraft | null>(null);
   const [checked, setChecked] = useState<Record<FreeWriteFieldKey, boolean>>({} as Record<FreeWriteFieldKey, boolean>);
   const [loading, setLoading] = useState(false);
@@ -74,7 +116,7 @@ export default function EveningFreeWritePanel({
 
   const freeText = data.eveningFreeWriteText ?? '';
   const chars = countFreeWriteChars(freeText.trim());
-  const limitReached = aiRunCount >= AI_SUGGESTION_DAILY_LIMIT;
+  const limitReached = freeWriteRunCount >= FREE_WRITE_AI_DAILY_LIMIT;
   const canRun = canEdit && !loading && !limitReached && chars >= FREE_WRITE_MIN_CHARS && chars <= FREE_WRITE_MAX_CHARS;
 
   const draftRows = useMemo(
@@ -86,6 +128,23 @@ export default function EveningFreeWritePanel({
     [drafts]
   );
 
+  const applyPatchNow = async (patch: Partial<Trial4wDailyPlain>, message: string) => {
+    if (Object.keys(patch).length === 0) {
+      setNotice('反映する内容がありませんでした。空いている欄がないか、整理できた項目がありません。');
+      setDrafts(null);
+      return;
+    }
+    setApplying(true);
+    try {
+      setData((prev) => (prev ? { ...prev, ...patch } : prev));
+      await savePatch(patch);
+      setNotice(message);
+      setDrafts(null);
+    } finally {
+      setApplying(false);
+    }
+  };
+
   const runAi = async () => {
     if (!canRun) return;
     setLoading(true);
@@ -93,7 +152,6 @@ export default function EveningFreeWritePanel({
     setNotice(null);
     setDrafts(null);
     try {
-      // 原文を先に保存（再分析・コーチ共有用）
       await savePatch({ eveningFreeWriteText: freeText });
       const authHeaders = await buildJsonAuthHeaders(user);
       const res = await fetch('/api/ai/evening-free-write', {
@@ -105,7 +163,7 @@ export default function EveningFreeWritePanel({
         }),
       });
       const raw = await res.text();
-      let json: { fields?: FreeWriteDraft; comment?: string; error?: string | { message?: string } } = {};
+      let json: { fields?: FreeWriteDraft; error?: string | { message?: string } } = {};
       if (raw.trim()) {
         try {
           json = JSON.parse(raw) as typeof json;
@@ -117,15 +175,14 @@ export default function EveningFreeWritePanel({
       if (!json.fields) throw new Error('Aiの整理結果の形式が不正です。');
 
       const next = json.fields;
-      setDrafts(next);
-      // 既に入力がある欄は既定で上書きしない
-      const nextChecked = {} as Record<FreeWriteFieldKey, boolean>;
-      for (const f of FREE_WRITE_FIELDS) {
-        nextChecked[f.key] = !!next[f.key]?.trim() && !(data[f.target] ?? '').trim();
+      await savePatch({ eveningFreeWriteAiRunCount: freeWriteRunCount + 1 });
+      if (confirmMode === 'direct') {
+        const patch = buildApplyPatch(data, next, organizeMode);
+        await applyPatchNow(patch, 'Aiが整理した内容を記入欄に反映しました。各欄で編集できます。');
+        return;
       }
-      setChecked(nextChecked);
-      if (json.comment) onComment(json.comment);
-      await savePatch({ eveningAiSuggestionRunCount: aiRunCount + 1 });
+      setDrafts(next);
+      setChecked(defaultChecked(data, next, organizeMode));
     } catch (e) {
       console.error(e);
       setError(e instanceof Error ? e.message : 'Aiの整理に失敗しました。時間をおいて再実行してください。');
@@ -136,26 +193,20 @@ export default function EveningFreeWritePanel({
 
   const applyDrafts = async () => {
     if (!drafts || !canEdit) return;
-    const patch: Partial<Trial4wDailyPlain> = {};
-    for (const f of FREE_WRITE_FIELDS) {
-      if (checked[f.key] && drafts[f.key].trim()) {
-        (patch as Record<string, string>)[f.target] = drafts[f.key].trim();
-      }
-    }
+    const patch = buildApplyPatch(data, drafts, organizeMode, checked);
     if (Object.keys(patch).length === 0) {
       setNotice('反映する項目にチェックを入れてください。');
       return;
     }
-    setApplying(true);
-    try {
-      setData((prev) => (prev ? { ...prev, ...patch } : prev));
-      await savePatch(patch);
-      setNotice('チェックした項目を記入欄に反映しました。下の各欄で編集できます。');
-      setDrafts(null);
-    } finally {
-      setApplying(false);
-    }
+    await applyPatchNow(patch, 'チェックした項目を記入欄に反映しました。各欄で編集できます。');
   };
+
+  const confirmHint =
+    organizeMode === 'append'
+      ? 'チェックした項目を記入欄へ書きます。すでに入力がある欄は、（Ai追加）を付けてあとに足します。'
+      : organizeMode === 'overwrite'
+        ? 'チェックした項目を記入欄へ書きます。すでに入力がある欄は上書きします。'
+        : '反映したい項目にチェックを入れてください。すでに入力がある欄は、既定ではチェックが外れています（チェックすると上書きします）。';
 
   return (
     <div className="evening-free-write">
@@ -163,7 +214,7 @@ export default function EveningFreeWritePanel({
         <span className="trial-l3-label">今日の振り返り（自由に書く）</span>
         <p className="text-xs text-gray-600 evening-free-write-hint">
           今日の出来事、感じたこと、考えたこと、学んだことを、明日への改善など思いつくままに書いてください。順番や形式は自由です。
-          「Aiで整理する」を押すと、下の記入欄の下書きと、Aiコーチからのコメントを作ります。
+          「Aiで整理する」を押すと、下の記入欄へ内容を整理します。コメントは「Aiコーチへ送信」で受け取れます。
         </p>
         <AutosizeTextarea
           className="w-full text-sm border border-gray-300 rounded p-2"
@@ -195,14 +246,14 @@ export default function EveningFreeWritePanel({
           <button
             type="button"
             className={`trial-action-btn ${canRun && !inputDisabled ? 'ai-action-btn-ready' : ''}`}
-            disabled={!canRun || inputDisabled}
+            disabled={!canRun || inputDisabled || applying}
             onClick={() => void runAi()}
           >
             {loading ? 'Aiで整理しています…' : 'Aiで整理する'}
           </button>
           {limitReached ? (
             <p className="text-xs text-amber-700">
-              本日の Ai 実行の上限（{AI_SUGGESTION_DAILY_LIMIT}回）に達したため、明日再度ご利用ください。
+              本日の Ai 整理の上限（{FREE_WRITE_AI_DAILY_LIMIT}回）に達したため、明日再度ご利用ください。
             </p>
           ) : null}
           {error ? (
@@ -218,16 +269,17 @@ export default function EveningFreeWritePanel({
         <section className="evening-free-write-drafts" aria-label="Aiが整理した下書き">
           <p className="evening-free-write-drafts-title">Aiが整理した下書き</p>
           <p className="text-xs text-gray-600">
-            反映したい項目にチェックを入れてください。すでに入力がある欄は、既定ではチェックが外れています（チェックすると上書きします）。
+            {confirmHint}
             「（考察）」は、書かれた内容から Ai が考えた部分です。
           </p>
           {draftRows.length === 0 ? (
-            <p className="text-sm text-gray-700">記入欄に整理できる内容は見つかりませんでした。下のコメントを参考にしてください。</p>
+            <p className="text-sm text-gray-700">記入欄に整理できる内容は見つかりませんでした。</p>
           ) : (
             <ul className="evening-free-write-draft-list">
               {draftRows.map((f) => {
                 const existing = (data[f.target] ?? '').trim();
                 const note = hiddenFieldNote(f.key, level);
+                const flag = applyFlag(existing, organizeMode);
                 return (
                   <li key={f.key} className="evening-free-write-draft">
                     <label className="evening-free-write-draft-head">
@@ -238,7 +290,7 @@ export default function EveningFreeWritePanel({
                       />
                       <span className="evening-free-write-draft-group">{f.group}</span>
                       <span className="evening-free-write-draft-label">{f.label}</span>
-                      {existing ? <span className="evening-free-write-draft-flag">入力あり（上書き）</span> : null}
+                      {flag ? <span className="evening-free-write-draft-flag">{flag}</span> : null}
                     </label>
                     <p className="evening-free-write-draft-body">{drafts[f.key]}</p>
                     {note ? <p className="text-xs text-gray-500">{note}</p> : null}
@@ -249,7 +301,7 @@ export default function EveningFreeWritePanel({
           )}
           {emptyLabels.length > 0 ? (
             <p className="text-xs text-gray-600">
-              整理できなかった項目：{emptyLabels.join('・')}（無理に埋めず、Aiコーチからのコメントで問いかけています）
+              整理できなかった項目：{emptyLabels.join('・')}（無理に埋めず、空のままにしています）
             </p>
           ) : null}
           <div className="evening-free-write-draft-actions">

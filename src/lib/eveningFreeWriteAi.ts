@@ -1,10 +1,10 @@
 import type { Trial4wDailyPlain } from '@/lib/firestore';
 
 /**
- * 晩「今日のこと（自由に書く）」→ Ai 整理（記入欄の下書き＋コーチコメント）
+ * 晩「今日のこと（自由に書く）」→ Ai 整理（記入欄への整理）
  * 仕様の正本: docs/manabiba_01/15_EVENING_FREE_WRITE_AI_SPEC.md
  *
- * 文字数・トークンはテストで調整する前提の暫定値（従来の晩 Ai の 3 倍）。
+ * コメントは「Aiコーチへ送信」側で作る。整理では記入欄だけを返す。
  */
 
 /** Ai 整理を実行できる自由記述の最小文字数（Unicode） */
@@ -14,11 +14,8 @@ export const FREE_WRITE_MAX_CHARS = 6000;
 
 /** 各記入欄の下書き上限（従来の目安 100 字 × 3） */
 export const FREE_WRITE_FIELD_MAX_CHARS = 300;
-/** コーチコメントの目安（従来 400〜500 字 × 3） */
-export const FREE_WRITE_COMMENT_TARGET_MIN = 1200;
-export const FREE_WRITE_COMMENT_TARGET_MAX = 1500;
-/** Vertex の maxOutputTokens（従来 4000 × 3） */
-export const FREE_WRITE_MAX_OUTPUT_TOKENS = 12000;
+/** Vertex の maxOutputTokens。記入欄の整理用 */
+export const FREE_WRITE_MAX_OUTPUT_TOKENS = 4000;
 
 export type FreeWriteFieldKey =
   | 'outer'
@@ -33,7 +30,6 @@ export type FreeWriteDraft = Record<FreeWriteFieldKey, string>;
 
 export type FreeWriteAiResult = {
   fields: FreeWriteDraft;
-  comment: string;
 };
 
 type FieldDef = {
@@ -78,15 +74,12 @@ export function buildFreeWritePrompt(params: {
   actionReferenceText?: string | null;
   clientDisplayName?: string | null;
 }): string {
-  const name = params.clientDisplayName?.trim();
-  const clientLabel = name ? (/さん$/.test(name) ? name : `${name}さん`) : 'あなた';
-  const actionRef = params.actionReferenceText?.trim() ?? '';
   const max = FREE_WRITE_FIELD_MAX_CHARS;
 
   return [
     'あなたは日々の出来事から気づきを促す日本語コーチです。',
     'クライアントは質問形式ではなく、今日の出来事・感想・学びを自由に書いています。',
-    'その文章を読み、(1) 気づきノートの記入欄の下書きを整理し、(2) コーチとしてのコメントを書いてください。',
+    'その文章を読み、気づきノートの記入欄へ整理してください。コーチコメントは書かないでください。',
     '',
     '【記入欄の整理ルール】',
     '- クライアントが書いた内容から読み取れることだけを書く。書かれていない事実・感情・出来事を作らない。',
@@ -100,28 +93,15 @@ export function buildFreeWritePrompt(params: {
     '- tomorrow（明日に活かすこと）: 本人が明日について書いていればそれを整理する。書いていなければ空文字。',
     `- 各欄は ${max} 文字以内。`,
     '',
-    '【コメント（comment）のルール】',
-    `- 1行目に見出し【Aiコーチからのコメント】、改行して本文。合計 ${FREE_WRITE_COMMENT_TARGET_MIN}〜${FREE_WRITE_COMMENT_TARGET_MAX} 文字（Unicode）。`,
-    `- 呼びかけは「${clientLabel}」。「クライアント」とは書かない。`,
-    '- 最初に、今日の出来事と気持ちを受け止める（受容）。',
-    '- 記入欄で空になった項目（気づき・学びなど）があれば、答えを決めつけず、問いかけの形で気づき・学びを促す。',
-    '- 内面（感情・思考・行動）と外面（人・出来事・社会）のつながりに触れ、本人がまだ意識していない自分の傾向をやさしく示唆する。',
-    '- 最後に「明日は、こんなことに気を付けてみましょう。」で始まる段落を置き、明日すぐ実行できる具体的な提案を1〜2件書く。',
-    actionRef ? '- 【行動の参照情報】（朝の行動目標・行動内容・満足度）を、明日の提案の文脈として参照する。' : null,
-    '- 否定や断定を避け、日本語のみで、文末は必ず完結した文で終える。',
-    '',
     '【出力形式】',
     '次のキーを持つ JSON オブジェクトのみを出力する（前後に説明文やコードブロック記号を付けない）。',
-    '{"outer":"","emotion":"","thought":"","action":"","awareness":"","learning":"","tomorrow":"","comment":""}',
+    '{"outer":"","emotion":"","thought":"","action":"","awareness":"","learning":"","tomorrow":""}',
     '',
     '---',
     '',
-    ...(actionRef ? ['【行動の参照情報】', actionRef, ''] : []),
     '【今日の振り返り（クライアントの自由記述）】',
     params.freeText.trim(),
-  ]
-    .filter((line): line is string => line !== null)
-    .join('\n');
+  ].join('\n');
 }
 
 function trimToSentence(text: string, maxChars: number): string {
@@ -164,9 +144,5 @@ export function parseFreeWriteAiResponse(raw: string): FreeWriteAiResult | null 
     const v = rec[def.key];
     fields[def.key] = typeof v === 'string' ? trimToSentence(v.trim(), FREE_WRITE_FIELD_MAX_CHARS) : '';
   }
-  const comment =
-    typeof rec.comment === 'string'
-      ? trimToSentence(rec.comment.trim(), FREE_WRITE_COMMENT_TARGET_MAX)
-      : '';
-  return { fields, comment };
+  return { fields };
 }

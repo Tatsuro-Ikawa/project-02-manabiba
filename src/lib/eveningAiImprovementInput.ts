@@ -4,11 +4,31 @@ import type { Trial4wDailyPlain } from '@/lib/firestore';
 export const MIN_REFLECTION_TEXT_CHARS = 50;
 
 /** §4.z — 同日 Aiコーチからのコメント生成上限 */
-export const AI_SUGGESTION_DAILY_LIMIT = 3;
+export const AI_SUGGESTION_DAILY_LIMIT = 2;
+/** 同日の「Aiで整理する」上限。コメント回数とは別 */
+export const FREE_WRITE_AI_DAILY_LIMIT = 2;
 
-/** 晩 AI 応答の目安文字数（Unicode） */
+/** 晩 AI 応答の目安文字数（Unicode）。質問形式のみのとき */
 export const IMPROVEMENT_SUGGESTION_TARGET_MIN = 400;
 export const IMPROVEMENT_SUGGESTION_TARGET_MAX = 500;
+/** 「Aiで整理する」を使った日のコメント。従来の整理コメントと同じ目安 */
+export const IMPROVEMENT_SUGGESTION_AFTER_ORGANIZE_MIN = 1200;
+export const IMPROVEMENT_SUGGESTION_AFTER_ORGANIZE_MAX = 1500;
+
+export type ImprovementCommentLength = {
+  min: number;
+  max: number;
+};
+
+export const IMPROVEMENT_COMMENT_LENGTH_DEFAULT: ImprovementCommentLength = {
+  min: IMPROVEMENT_SUGGESTION_TARGET_MIN,
+  max: IMPROVEMENT_SUGGESTION_TARGET_MAX,
+};
+
+export const IMPROVEMENT_COMMENT_LENGTH_AFTER_ORGANIZE: ImprovementCommentLength = {
+  min: IMPROVEMENT_SUGGESTION_AFTER_ORGANIZE_MIN,
+  max: IMPROVEMENT_SUGGESTION_AFTER_ORGANIZE_MAX,
+};
 
 const REFLECTION_SECTIONS: Array<{
   heading: string;
@@ -102,7 +122,7 @@ function buildPromptHeader(hasActionReference: boolean): string[] {
 }
 
 /** g あり: 質問への回答のみ（a〜f は参照用） */
-function buildOutputSectionForQuestion(clientLabel: string): string[] {
+function buildOutputSectionForQuestion(clientLabel: string, length: ImprovementCommentLength): string[] {
   const heading = questionAnswerHeading(clientLabel);
   return [
     'その入力に対して以下を出力ください。',
@@ -115,7 +135,7 @@ function buildOutputSectionForQuestion(clientLabel: string): string[] {
     '出力は 1 ブロックのみ。「1行目見出し＋改行＋本文」。',
     `見出し: ${heading}`,
     '見出しは上記のとおり「○○さんからの質問への回答」の形にしてください（「クライアント」は使わない）。',
-    `合計 ${IMPROVEMENT_SUGGESTION_TARGET_MIN}〜${IMPROVEMENT_SUGGESTION_TARGET_MAX} 文字（Unicode）。`,
+    `合計 ${length.min}〜${length.max} 文字（Unicode）。`,
     '',
     '- 質問はクライアントが a〜f に書いた記述の後の質問であるため、その流れに沿った内容の回答をする',
     '- クライアントの言葉を受容しながら本人の無意識下の自己意識について示唆する',
@@ -125,7 +145,7 @@ function buildOutputSectionForQuestion(clientLabel: string): string[] {
 }
 
 /** g なし: 本日の学びへの応答（前半・後半） */
-function buildOutputSectionForReflectionOnly(): string[] {
+function buildOutputSectionForReflectionOnly(length: ImprovementCommentLength): string[] {
   return [
     'その入力に対して以下を出力ください。',
     '',
@@ -134,7 +154,7 @@ function buildOutputSectionForReflectionOnly(): string[] {
     '【行動の参照情報】がある場合は、出来事の文脈として参照してください。',
     '',
     '出力は 2 ブロック。「1行目見出し＋改行＋本文」。',
-    `合計 ${IMPROVEMENT_SUGGESTION_TARGET_MIN}〜${IMPROVEMENT_SUGGESTION_TARGET_MAX} 文字（Unicode）。`,
+    `合計 ${length.min}〜${length.max} 文字（Unicode）。`,
     '',
     '2. 【本日の学びへの応答・前半】… 出来事から気づきに至る思考の流れへの受容（など）をクライアントが入力した言葉を参照しながら示してください。',
     '優先度 a→e→d→b→c→f で参照。',
@@ -146,10 +166,13 @@ function buildOutputSectionForReflectionOnly(): string[] {
   ];
 }
 
-function buildPromptConstraints(hasUserQuestion: boolean): string[] {
+function buildPromptConstraints(hasUserQuestion: boolean, length: ImprovementCommentLength): string[] {
+  const long = length.max > IMPROVEMENT_SUGGESTION_TARGET_MAX;
   const charHint = hasUserQuestion
-    ? ` - g あり: 質問への回答 1 ブロックのみ。合計 ${IMPROVEMENT_SUGGESTION_TARGET_MIN}〜${IMPROVEMENT_SUGGESTION_TARGET_MAX} 字（目安: 回答全体でこの範囲）`
-    : ` - g なし: 2.+3. 合計 ${IMPROVEMENT_SUGGESTION_TARGET_MIN}〜${IMPROVEMENT_SUGGESTION_TARGET_MAX} 字（目安: 2.（80〜120字） + 3.（280〜380字））`;
+    ? ` - g あり: 質問への回答 1 ブロックのみ。合計 ${length.min}〜${length.max} 字（目安: 回答全体でこの範囲）`
+    : long
+      ? ` - g なし: 2.+3. 合計 ${length.min}〜${length.max} 字（目安: 2.（240〜360字） + 3.（840〜1140字））`
+      : ` - g なし: 2.+3. 合計 ${length.min}〜${length.max} 字（目安: 2.（80〜120字） + 3.（280〜380字））`;
 
   return [
     '【制約】',
@@ -159,8 +182,8 @@ function buildPromptConstraints(hasUserQuestion: boolean): string[] {
     '- 文末は必ず完結した文（「。」または「！」や「？」）で終える',
     '- 文字数:',
     charHint,
-    `- ${IMPROVEMENT_SUGGESTION_TARGET_MAX}文字に近づく場合は、最後の1文を省略しても文を途中で切らない`,
-    `- ${IMPROVEMENT_SUGGESTION_TARGET_MAX}文字を超えないよう調整する`,
+    `- ${length.max}文字に近づく場合は、最後の1文を省略しても文を途中で切らない`,
+    `- ${length.max}文字を超えないよう調整する`,
     '-【本日の学びへの入力】は項目 a〜f のみ（質問 g は別欄）',
     '-【行動の参照情報】がある場合は文脈として参照してよい（出力の主対象は a〜f / g）',
     '',
@@ -196,13 +219,14 @@ export function applyClientDisplayNameToAiSuggestion(
 /** 短文時の拡張指示（`improvement` route 用） */
 export function buildImprovementExpandInstruction(
   hasUserQuestion: boolean,
-  clientDisplayName?: string | null
+  clientDisplayName?: string | null,
+  length: ImprovementCommentLength = IMPROVEMENT_COMMENT_LENGTH_DEFAULT
 ): string {
   if (hasUserQuestion) {
     const heading = questionAnswerHeading(clientDisplayName);
-    return `この下書きを土台に、意味を変えず、質問への回答として情報を補って${IMPROVEMENT_SUGGESTION_TARGET_MIN}〜${IMPROVEMENT_SUGGESTION_TARGET_MAX}文字、見出し${heading}＋本文の形で拡張してください。`;
+    return `この下書きを土台に、意味を変えず、質問への回答として情報を補って${length.min}〜${length.max}文字、見出し${heading}＋本文の形で拡張してください。`;
   }
-  return `この下書きを土台に、意味を変えず、情報を補って${IMPROVEMENT_SUGGESTION_TARGET_MIN}〜${IMPROVEMENT_SUGGESTION_TARGET_MAX}文字、見出し+文章の形で拡張してください。`;
+  return `この下書きを土台に、意味を変えず、情報を補って${length.min}〜${length.max}文字、見出し+文章の形で拡張してください。`;
 }
 
 /** Vertex `POST /api/ai/improvement` 用プロンプト（§11.0 正本） */
@@ -210,7 +234,8 @@ export function buildImprovementApiPrompt(
   reflectionText: string,
   userQuestion: string | null,
   actionReferenceText?: string | null,
-  clientDisplayName?: string | null
+  clientDisplayName?: string | null,
+  length: ImprovementCommentLength = IMPROVEMENT_COMMENT_LENGTH_DEFAULT
 ): string {
   const trimmedQuestion = userQuestion?.trim() ?? '';
   const hasUserQuestion = trimmedQuestion.length > 0;
@@ -219,8 +244,8 @@ export function buildImprovementApiPrompt(
   const hasActionReference = trimmedActionRef.length > 0;
   const clientLabel = normalizeClientDisplayNameForHeading(clientDisplayName);
   const outputSection = hasUserQuestion
-    ? buildOutputSectionForQuestion(clientLabel)
-    : buildOutputSectionForReflectionOnly();
+    ? buildOutputSectionForQuestion(clientLabel, length)
+    : buildOutputSectionForReflectionOnly(length);
 
   const clientInput: string[] = [
     'クライアントが入力した文章',
@@ -239,7 +264,7 @@ export function buildImprovementApiPrompt(
   return [
     ...buildPromptHeader(hasActionReference),
     ...outputSection,
-    ...buildPromptConstraints(hasUserQuestion),
+    ...buildPromptConstraints(hasUserQuestion, length),
     '---',
     '',
     ...clientInput,

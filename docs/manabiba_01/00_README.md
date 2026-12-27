@@ -68,7 +68,7 @@
 
 9. **Vertex AI（トライアル気づきノート：朝・晩コメント／週レポート・週改善提案）開発者向け** — [04_VERTEX_AI_TRIAL_IMPROVEMENT.md](./04_VERTEX_AI_TRIAL_IMPROVEMENT.md)（GCP 設定・環境変数・REST 仕様・プロンプト全文 §11・トラブルシュート）
 
-9b. **[晩「今日のこと（自由に書く）」と Ai 整理（試作）](./15_EVENING_FREE_WRITE_AI_SPEC.md)**（自由記述 200 字以上 → 1回の Ai で記入欄の下書き（外面・内面・気づき・学び・明日）＋コメント。表示は設定で切替・既定あり。原文は暗号化保存）
+9b. **[晩「今日のこと（自由に書く）」と Ai 整理](./15_EVENING_FREE_WRITE_AI_SPEC.md)**（自由記述 200 字以上 → Ai が記入欄へ整理。コメントは「Aiコーチへ送信」。表示・確認・書き込み方は設定。原文は暗号化保存）
 
 9c. **[管理者向け AI 利用状況](./16_ADMIN_AI_USAGE_MONITORING_SPEC.md)**（`/admin/ai-usage`。トークンと概算円。個々の記録は既定 90 日、集計は残す。管理者のみ）
 
