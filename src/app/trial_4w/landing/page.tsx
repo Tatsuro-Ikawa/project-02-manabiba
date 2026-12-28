@@ -9,6 +9,7 @@ import ProtoFooter from '@/components/proto/ProtoFooter';
 import { useAuth } from '@/hooks/useAuth';
 import { useLegalDocuments } from '@/hooks/useLegalDocuments';
 import { hasAcceptedCurrentConsents } from '@/lib/consent';
+import { OPEN_PERIOD_PRICE_NOTE } from '@/lib/courseSelectionCatalog';
 import {
   hasAiCoachOrPremiumSignup,
   isStart7dOnly,
@@ -228,7 +229,7 @@ function Trial4wLandingContent() {
                     <div className="trial-landing-price-box">
                       <div className="trial-landing-price strike">¥1,650/月</div>
                       <div className="trial-landing-price">¥1,320/月</div>
-                      <div className="trial-landing-note small">(オープン期間(2026年末)限定価格)</div>
+                      <div className="trial-landing-note small">{OPEN_PERIOD_PRICE_NOTE}</div>
                       <div className="trial-landing-badge">28日間フリー</div>
                     </div>
                     {renderAiCoachCta()}
@@ -238,7 +239,7 @@ function Trial4wLandingContent() {
                     <div className="trial-landing-price-box">
                       <div className="trial-landing-price strike">¥6,600/月</div>
                       <div className="trial-landing-price">¥3,300/月</div>
-                      <div className="trial-landing-note small">(オープン期間(2026年末)限定価格)</div>
+                      <div className="trial-landing-note small">{OPEN_PERIOD_PRICE_NOTE}</div>
                       <div className="trial-landing-badge">28日間フリー</div>
                       <div className="trial-landing-badge">60分セッション/月*</div>
                       <div className="trial-landing-note small">* 追加対応　6,600円/60分</div>

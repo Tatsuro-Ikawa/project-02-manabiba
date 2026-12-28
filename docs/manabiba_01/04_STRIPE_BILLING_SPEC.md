@@ -24,7 +24,7 @@
 |----------|------|
 | `STRIPE_PRICE_STANDARD_MONTHLY` / `STRIPE_PRICE_PREMIUM_MONTHLY` | **通常価格**の Price ID（税込・Inclusive） |
 | `STRIPE_COUPON_OPEN_STANDARD` / `STRIPE_COUPON_OPEN_PREMIUM` | オープン期間用 Coupon ID |
-| `OPEN_PRICING_ENDS_AT` または `NEXT_PUBLIC_OPEN_PRICING_ENDS_AT` | 終了日時（ISO）。未設定時は `2026-12-31T23:59:59+09:00` |
+| `OPEN_PRICING_ENDS_AT` または `NEXT_PUBLIC_OPEN_PRICING_ENDS_AT` | 終了日時（ISO）。未設定時は `2027-03-31T23:59:59+09:00`。画面に出す期限もこの値から作る |
 | `STRIPE_PRICE_*_OPEN_MONTHLY`（任意） | 旧オープン専用 Price の Webhook 解決用 |
 
 期間判定: `src/lib/stripe/openPricing.ts` の `isOpenPricingPeriodActive()`。
@@ -32,7 +32,7 @@
 - 期間中かつ Coupon ID が設定されている → Checkout / プラン変更 API が Coupon を付与。
 - Coupon 未設定のあいだは Price 金額がそのまま請求される（移行中は Price 側をオープン金額にしてよい。**通常 Price へ切り替えたら必ず Coupon を設定**すること。二重値引きに注意）。
 
-期間延長: Coupon の `redeem_by` を延ばす、および／または `OPEN_PRICING_ENDS_AT` を更新。
+期間延長: §4.9 の手順で、Coupon の作り直しと終了日時の更新を両方行う。
 
 ## 3. 実装経路
 
@@ -133,7 +133,7 @@ Coupon の設定:
 
 - 対象 Product を限定する。
 - 適用後の契約では割引を継続するため、Duration は **Forever**。
-- Redeem by は **2026-12-31 23:59 JST**（延長時は更新）。
+- Redeem by は **2027-04-01 以降**（アプリの終了日時 2027-03-31 23:59 JST より後）。作成後は変更できないため、延長時は Coupon を作り直す。
 - Promotion code は作成不要。顧客にコード入力させず、サーバーが Coupon ID を自動適用する。
 - Customer Portal の Promotion codes も **OFF**にし、再申込者が任意のコードを使う経路を作らない。
 - どの商品で使用するのかを特定する。
@@ -572,7 +572,7 @@ Dashboard の **Customer emails / Email settings** で少なくとも次を有�
 | `STRIPE_PRICE_PREMIUM_MONTHLY` | 必須 | Premium 通常 Price ID |
 | `STRIPE_COUPON_OPEN_STANDARD` | Coupon移行後必須 | Standard オープン Coupon ID |
 | `STRIPE_COUPON_OPEN_PREMIUM` | Coupon移行後必須 | Premium オープン Coupon ID |
-| `NEXT_PUBLIC_OPEN_PRICING_ENDS_AT` | 推奨 | `2026-12-31T23:59:59+09:00`。UI・サーバー共通の終了日時 |
+| `NEXT_PUBLIC_OPEN_PRICING_ENDS_AT` | 推奨 | `2027-03-31T23:59:59+09:00`。UI・サーバー共通の終了日時 |
 | `NEXT_PUBLIC_APP_URL` | 本番推奨 | 例: `https://www.jinsei-manabiba.com` |
 | `STRIPE_PRICE_*_OPEN_MONTHLY` | 任意 | 旧オープン Price の Webhook 解決用 |
 
@@ -604,12 +604,13 @@ Vercel では Production / Preview / Development の対象環境を確認し、L
 
 期限延長時は次を同時に更新する。
 
-1. Stripe Coupon の Redeem by。
-2. `NEXT_PUBLIC_OPEN_PRICING_ENDS_AT`（Vercel とローカル）。
-3. 特商法ページ、ランディング、コース変更画面の表示期限。
-4. 必要に応じて Customer Portal / メールの案内。
+1. Stripe で Redeem by を延ばした新しい Coupon を2つ作る（作成済み Coupon の Redeem by は変更できない）。旧 Coupon は残す。
+2. `STRIPE_COUPON_OPEN_STANDARD` / `STRIPE_COUPON_OPEN_PREMIUM` を新しい ID に差し替える。
+3. `NEXT_PUBLIC_OPEN_PRICING_ENDS_AT`（Vercel とローカル）を更新し、再デプロイする。特商法・ランディング・申込・コース変更の表示期限は、この値から自動で変わる。
+4. `openPricing.ts` の既定値と、特商法ページの最終更新日を更新する。
+5. 必要に応じて Customer Portal / メールの案内。
 
-Coupon がすでに失効している場合は新しい Coupon を作り、`STRIPE_COUPON_OPEN_*` を差し替える。Stripe 側期限とアプリ側期限がずれると Checkout / プラン変更が失敗し得るため、**Coupon の Redeem by はアプリの終了日時以上**にする。
+Stripe 側期限とアプリ側期限がずれると Checkout / プラン変更が失敗し得るため、**Coupon の Redeem by はアプリの終了日時以上**にする。
 
 ### 4.10 Test mode 検証
 

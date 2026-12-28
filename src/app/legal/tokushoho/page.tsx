@@ -5,6 +5,7 @@ import Link from 'next/link';
 import ProtoHeader from '@/components/proto/ProtoHeader';
 import LeftSidebar from '@/components/proto/LeftSidebar';
 import ProtoFooter from '@/components/proto/ProtoFooter';
+import { openPricingUntilLabel } from '@/lib/stripe/openPricing';
 
 export default function TokushohoPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -41,7 +42,7 @@ export default function TokushohoPage() {
             <p className="legal-page-lead">
               人生学び場　こころ道場（以下「当サービス」）における有料プランの販売条件等を、特定商取引法に基づき表記します。
             </p>
-            <p className="legal-page-updated">最終更新日：2026年7月28日</p>
+            <p className="legal-page-updated">最終更新日：2026年12月28日</p>
 
             <dl className="legal-dl">
               <div>
@@ -88,7 +89,7 @@ export default function TokushohoPage() {
                   <ul className="legal-list">
                     <li>通常価格：月額 1,650円</li>
                     <li>
-                      オープン期間限定価格（2026年12月31日まで）：月額 1,320円
+                      オープン期間限定価格（{openPricingUntilLabel()}まで）：月額 1,320円
                     </li>
                     <li>28日間無料お試し（初回申込時のみ）</li>
                   </ul>
@@ -97,7 +98,7 @@ export default function TokushohoPage() {
                   <ul className="legal-list">
                     <li>通常価格：月額 6,600円</li>
                     <li>
-                      オープン期間限定価格（2026年12月31日まで）：月額 3,300円
+                      オープン期間限定価格（{openPricingUntilLabel()}まで）：月額 3,300円
                     </li>
                     <li>28日間無料お試し（初回申込時のみ）</li>
                     <li>追加コーチングセッション（任意）：6,600円／60分</li>

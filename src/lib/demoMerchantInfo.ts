@@ -1,3 +1,5 @@
+import { openPricingUntilLabel } from '@/lib/stripe/openPricing';
+
 /** 特定商取引法ページと整合するデモ用事業者情報（申込画面表示） */
 export const DEMO_MERCHANT = {
   businessName: 'ビズアイテム',
@@ -12,13 +14,13 @@ export const DEMO_PLAN_PRICING = {
   standard: {
     label: '気づきノート　スタンダードコース（AIコーチ）',
     openPriceMonthly: 1320,
-    openPriceNote: 'オープン期間限定（2026年12月31日まで）',
+    openPriceNote: `オープン期間限定（${openPricingUntilLabel()}まで）`,
     trialDays: 28,
   },
   premium: {
     label: '気づきノート　プレミアムコース（プライベートコーチ）',
     openPriceMonthly: 3300,
-    openPriceNote: 'オープン期間限定（2026年12月31日まで）',
+    openPriceNote: `オープン期間限定（${openPricingUntilLabel()}まで）`,
     trialDays: 28,
     sessionNote: '60分セッション/月（追加 6,600円/60分）',
   },

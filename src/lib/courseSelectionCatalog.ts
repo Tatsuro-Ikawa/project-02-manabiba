@@ -1,3 +1,5 @@
+import { openPricingUntilLabel } from '@/lib/stripe/openPricing';
+
 /** コース変更・選択画面の機能一覧表（外部仕様・ランディング整合） */
 export type CoursePlanKey = 'free' | 'standard' | 'premium';
 
@@ -64,7 +66,7 @@ export const COURSE_LIST_PRICING = {
   },
 } as const;
 
-export const OPEN_PERIOD_PRICE_NOTE = '(オープン期間(2026年末)限定価格)';
+export const OPEN_PERIOD_PRICE_NOTE = `オープン期間限定価格（${openPricingUntilLabel()}まで）`;
 
 export const DATA_RETENTION_DAYS = 90;
 
